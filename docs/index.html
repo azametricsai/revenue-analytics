@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revenue Analytics · Northlake Home Co. (sample data)</title>
+<meta name="description" content="Revenue and marketing analytics dashboard for an online store: sales trend, ad spend and return by channel, shopping funnel, customer retention. Built on sample data.">
+<script>
+  try {
+    var t = localStorage.getItem("ra-theme");
+    if (!t) t = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the dashboard</a>
+<header class="top">
+  <div class="brand">
+    <div class="logo" aria-hidden="true"><span></span><span></span><span></span></div>
+    <div>
+      <h1>Northlake Home Co. <span class="tag">Sample data</span></h1>
+      <p class="sub">Revenue &amp; marketing analytics · <span id="range-label"></span></p>
+    </div>
+  </div>
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Date range" id="presets">
+      <button data-days="30">30D</button>
+      <button data-days="90" class="on">90D</button>
+      <button data-days="ytd">YTD</button>
+      <button data-days="365">12M</button>
+      <button data-days="all">All</button>
+    </div>
+    <label class="date">From <input type="date" id="from"></label>
+    <label class="date">To <input type="date" id="to"></label>
+    <button class="icon" id="theme" type="button" aria-label="Switch to light theme"></button>
+  </div>
+</header>
+
+<nav class="chips" id="channels" aria-label="Channels"></nav>
+
+<main id="main">
+  <section class="kpis" id="kpis" aria-label="Key numbers"></section>
+
+  <section class="grid">
+    <article class="card span-8">
+      <header><h2>Revenue</h2><p class="hint" id="trend-hint"></p>
+        <div class="seg small" role="group" aria-label="Trend view" id="trend-mode">
+          <button data-mode="total" class="on">Total</button><button data-mode="channel">By channel</button>
+        </div>
+      </header>
+      <div class="chart tall" id="c-trend" role="img"></div>
+    </article>
+    <article class="card span-4">
+      <header><h2>Where revenue comes from</h2><p class="hint">Share of revenue by channel</p></header>
+      <div class="chart tall" id="c-share" role="img"></div>
+    </article>
+
+    <article class="card span-6">
+      <header><h2>Shopping funnel</h2><p class="hint" id="funnel-hint"></p></header>
+      <div class="funnel" id="funnel"></div>
+    </article>
+    <article class="card span-6">
+      <header><h2>Paid channels: spend and return</h2><p class="hint">What each ad dollar brought back</p></header>
+      <div class="chart" id="c-paid" role="img"></div>
+      <div class="paid-table" id="paid-table"></div>
+    </article>
+
+    <article class="card span-7">
+      <header><h2>Customers who come back</h2><p class="hint">Share of each month's new customers who ordered again, by months since their first order · whole period</p></header>
+      <div class="chart xtall" id="c-cohort" role="img"></div>
+    </article>
+    <article class="card span-5">
+      <header><h2>When people buy</h2><p class="hint">Orders by weekday and hour · whole period</p></header>
+      <div class="chart xtall" id="c-heat" role="img"></div>
+    </article>
+
+    <article class="card span-5">
+      <header><h2>Top products</h2><p class="hint">By revenue in the selected months</p></header>
+      <div class="table" id="products"></div>
+    </article>
+    <article class="card span-7">
+      <header><h2>Category mix by month</h2><p class="hint">Revenue per category, selected months</p></header>
+      <div class="chart" id="c-cat" role="img"></div>
+    </article>
+
+    <article class="card span-12">
+      <header><h2>Revenue by province and state</h2><p class="hint">Selected months · Canada and USA</p></header>
+      <div class="chart" id="c-region" role="img"></div>
+    </article>
+  </section>
+
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+</main>
+
+<footer class="foot">
+  <p><strong>Sample data.</strong> Northlake Home Co. is a made-up store; every number on this page comes from <code>scripts/make_sample.py</code>, not from a real business.</p>
+  <p>Built by <a href="https://azametricsai.com">Azametrics AI</a> · <a href="https://github.com/azametricsai/revenue-analytics">Source on GitHub</a> · Charts: Apache ECharts</p>
+</footer>
+
+<script src="vendor/echarts.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
