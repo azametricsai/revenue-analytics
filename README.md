@@ -23,6 +23,13 @@ Built on a made-up store, **Northlake Home Co. (sample data)**. Nothing here com
 
 Pick a date range (30 days, 90 days, year to date, 12 months, all, or your own dates) and click channels to focus on one or a few; every chart follows. Light and dark themes, works on phones.
 
+### Interactions
+
+- **Flip cards**: click any key number and it turns over to show what is behind it (revenue by channel and the best day, new vs returning orders, conversion by channel, spend and cost per click, return per ad dollar by channel, first orders by channel).
+- **Smart insights**: five short findings written from the numbers on screen, for example which channel moved revenue most against the previous period, which paid channel earns more per ad dollar, the weakest funnel step, the fastest-rising product and the busiest hour. They are plain rules over the data (no language model), so they always match the charts. Each has a "Show me" link.
+- **Drill-through**: click a channel, a paid channel bar, a product, a province or state, or a day on the revenue chart, and a side panel opens with its own numbers and charts (daily or monthly trend, its funnel or channel split, its top products). From a channel you can jump to any of its products, or filter the whole page to that channel.
+- **Hover pop-ups** on every chart; the revenue one also shows orders, the top channel and the change against the same day a week before.
+
 ## Run it
 
 ```
