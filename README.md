@@ -13,7 +13,7 @@ Built on a made-up store, **Northlake Home Co. (sample data)**. Nothing here com
 ## What the page shows
 
 - **Key numbers** for the chosen dates and channels: revenue, orders, conversion rate, ad spend, return on ad spend, new customers. Each has a small trend line and the change against the same number of days just before.
-- **Revenue trend**: daily revenue with a 7-day average and the peak day marked, or weekly revenue stacked by channel.
+- **Revenue trend**: daily revenue with a 7-day average and the peak day marked, or weekly revenue stacked by channel. When the range ends on the last day of data, a dashed line shows the next 30 days with a shaded band (see *Forecast* below).
 - **Where revenue comes from**: share by channel.
 - **Shopping funnel**: sessions, product views, add to cart, checkout, order, with the rate at each step and the biggest drop called out.
 - **Paid channels**: ad spend next to the revenue it brought, return per dollar, click rate, cost per new customer, and what a new customer from that channel spends in their first 180 days.
@@ -29,6 +29,23 @@ Pick a date range (30 days, 90 days, year to date, 12 months, all, or your own d
 - **Smart insights**: five short findings written from the numbers on screen, for example which channel moved revenue most against the previous period, which paid channel earns more per ad dollar, the weakest funnel step, the fastest-rising product and the busiest hour. They are plain rules over the data (no language model), so they always match the charts. Each has a "Show me" link.
 - **Drill-through**: click a channel, a paid channel bar, a product, a province or state, or a day on the revenue chart, and a side panel opens with its own numbers and charts (daily or monthly trend, its funnel or channel split, its top products). From a channel you can jump to any of its products, or filter the whole page to that channel.
 - **Hover pop-ups** on every chart; the revenue one also shows orders, the top channel and the change against the same day a week before.
+
+### Forecast
+
+The 30-day forecast is deliberately simple, so anyone can check it by hand:
+
+1. **Same days last year.** For each future day, take revenue on the day 52 weeks earlier (so a Saturday is
+   compared with a Saturday), averaged with the day either side to smooth out one-off spikes.
+2. **Scale by recent growth.** Multiply by how the last 8 weeks compare with the same 8 weeks a year before.
+   On the sample data that is about 1.28 with all channels on.
+3. **Band from a backtest.** Run the same two steps as if the data had stopped 30 days earlier, and compare
+   with what actually happened. The band runs from the 10th to the 90th percentile of actual ÷ forecast,
+   so about 80% of those past days fell inside it.
+
+Because it uses last year, it knows about Black Friday, December and the January dip without any extra rules.
+It follows the channel filter. It doesn't know about anything new, such as a sale that didn't happen last year,
+and it needs at least 15 months of history. The tooltip on each future day shows the forecast, the band and
+the growth factor used.
 
 ## Run it
 

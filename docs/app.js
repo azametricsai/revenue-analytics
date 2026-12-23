@@ -97,7 +97,11 @@
   }
   function axis(extra) { return Object.assign({}, base().axis, extra || {}); }
   function chart(id) {
-    if (!charts[id]) charts[id] = echarts.init($(id), null, { renderer: "canvas" });
+    if (!charts[id]) {
+      charts[id] = echarts.init($(id), null, { renderer: "canvas" });
+      // the card can still change width after the first draw (fonts, scrollbar, phone layout)
+      if (window.ResizeObserver) new ResizeObserver(function () { charts[id].resize(); }).observe($(id));
+    }
     return charts[id];
   }
   function glow(c, a) { return "rgba(" + parseInt(c.slice(1, 3), 16) + "," + parseInt(c.slice(3, 5), 16) + "," + parseInt(c.slice(5, 7), 16) + "," + a + ")"; }
@@ -353,6 +357,38 @@
     }, true);
   }
 
+  // ---------- 30-day forecast ----------
+  // Same days last year (52 weeks back, so weekdays line up, 3-day average to calm the noise),
+  // scaled by how the last 8 weeks compare with the same 8 weeks a year before.
+  // The band comes from running the same method on the 30 days before the end and seeing
+  // how far off it was: 80% of those days fell inside it.
+  var AHEAD = 30, BACK = 364, RECENT = 56;
+  function lastYear(rev, t) {
+    var s = 0, n = 0;
+    for (var j = t - BACK - 1; j <= t - BACK + 1; j++) if (j >= 0 && j < rev.length) { s += rev[j]; n++; }
+    return n ? s / n : null;
+  }
+  function growth(rev, end) {
+    var now = 0, then = 0;
+    for (var i = end - RECENT + 1; i <= end; i++) { now += rev[i]; then += rev[i - BACK]; }
+    return then ? now / then : null;
+  }
+  function quantile(a, q) { var b = a.slice().sort(function (x, y) { return x - y; }); var k = (b.length - 1) * q, f = Math.floor(k); return b[f] + (b[Math.min(f + 1, b.length - 1)] - b[f]) * (k - f); }
+  function forecast() {
+    var rev = series("revenue", 0, D.days.length - 1), end = rev.length - 1;
+    if (end - AHEAD - RECENT - BACK - 1 < 0) return null;
+    // backtest: pretend the data stopped 30 days earlier
+    var g0 = growth(rev, end - AHEAD), err = [];
+    for (var t = end - AHEAD + 1; t <= end; t++) { var f0 = lastYear(rev, t) * g0; if (f0 > 0) err.push(rev[t] / f0); }
+    var lo = quantile(err, 0.1), hi = quantile(err, 0.9), g = growth(rev, end), out = { days: [], mid: [], lo: [], hi: [], growth: g, lo_r: lo, hi_r: hi };
+    var last = new Date(D.days[end] + "T12:00:00");
+    for (var k = 1; k <= AHEAD; k++) {
+      var d = new Date(last.getTime() + k * 864e5), f = lastYear(rev, end + k) * g;
+      out.days.push(d.toISOString().slice(0, 10)); out.mid.push(f); out.lo.push(f * lo); out.hi.push(f * hi);
+    }
+    return out;
+  }
+
   // ---------- revenue trend ----------
   function trend() {
     var i0 = state.i0, i1 = state.i1, b = base(), days = D.days.slice(i0, i1 + 1), len = days.length;
@@ -361,9 +397,18 @@
       var rev = series("revenue", i0, i1);
       var avg = rev.map(function (_, i) { var s = 0, n = 0; for (var j = Math.max(0, i - 6); j <= i; j++) { s += rev[j]; n++; } return s / n; });
       var peak = rev.indexOf(Math.max.apply(null, rev));
+      var fc = i1 === D.days.length - 1 && chosen().length ? forecast() : null, pad = function (a) { return fc ? a.concat(new Array(fc.days.length).fill(null)) : a; };
+      var lead = fc ? new Array(len - 1).fill(null).concat([rev[len - 1]]) : null, axisDays = fc ? days.concat(fc.days) : days;
       opt = {
         tooltip: Object.assign({}, b.tooltip, { trigger: "axis", axisPointer: { type: "line", lineStyle: { color: css("--faint") } },
           formatter: function (p) {
+            if (p[0].dataIndex >= len) {
+              var f = p[0].dataIndex - len;
+              return '<div style="min-width:200px"><b>' + new Date(fc.days[f] + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }) + '</b><br>' +
+                'Forecast: <b>' + money(fc.mid[f], false) + '</b><br><span style="opacity:.75">80% band ' + money(fc.lo[f]) + ' – ' + money(fc.hi[f]) + '</span>' +
+                '<br><span style="opacity:.6;font-size:11px">Same day last year × ' + fc.growth.toFixed(2) + ' (last 8 weeks vs a year before)</span></div>';
+            }
+            p = p.filter(function (s) { return s.seriesIndex < 2; });
             var k = i0 + p[0].dataIndex, ord = 0, top = null;
             chosen().forEach(function (c) { ord += D.daily[c].orders[k]; if (!top || D.daily[c].revenue[k] > D.daily[top].revenue[k]) top = c; });
             var wk = k - 7 >= 0 ? chosen().reduce(function (s, c) { return s + D.daily[c].revenue[k - 7]; }, 0) : null, v = rev[p[0].dataIndex];
@@ -374,18 +419,25 @@
               '<br><span style="opacity:.6;font-size:11px">Click for this day\'s details</span></div>';
           } }),
         grid: b.grid,
-        xAxis: axis({ type: "category", data: days, boundaryGap: false, axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: function (v) { return len <= 100 ? shortDay(v) : monthLabel(v.slice(0, 7)); }, hideOverlap: true }), splitLine: { show: false } }),
+        xAxis: axis({ type: "category", data: axisDays, boundaryGap: false, axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: function (v) { return axisDays.length <= 130 ? shortDay(v) : monthLabel(v.slice(0, 7)); }, hideOverlap: true }), splitLine: { show: false } }),
         yAxis: axis({ type: "value", axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: function (v) { return money(v); } }) }),
         series: [
-          { name: "Daily revenue", type: "line", data: rev, symbol: "none", itemStyle: { color: c }, lineStyle: { width: 1, color: glow(c, 0.55) },
+          { name: "Daily revenue", type: "line", data: pad(rev), symbol: "none", itemStyle: { color: c }, lineStyle: { width: 1, color: glow(c, 0.55) },
             areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: glow(c, 0.45) }, { offset: 1, color: glow(c, 0.02) }]) },
             markPoint: { symbol: "circle", symbolSize: 9, itemStyle: { color: c, borderColor: css("--card"), borderWidth: 2 },
               label: { show: true, position: peak > len * 0.75 ? "left" : "top", distance: 8, color: css("--text"), fontSize: 11, formatter: function () { return "Peak " + money(rev[peak]) + " · " + shortDay(days[peak]); } },
               data: [{ coord: [peak, rev[peak]] }] } },
-          { name: "7-day average", type: "line", data: avg, symbol: "none", smooth: 0.3, itemStyle: { color: css("--text") }, lineStyle: { width: 2.5, color: css("--text"), opacity: 0.85 } },
-        ],
+          { name: "7-day average", type: "line", data: pad(avg), symbol: "none", smooth: 0.3, itemStyle: { color: css("--text") }, lineStyle: { width: 2.5, color: css("--text"), opacity: 0.85 } },
+        ].concat(fc ? [
+          { name: "Band low", type: "line", stack: "band", data: lead.concat(fc.lo), symbol: "none", lineStyle: { opacity: 0 }, silent: true, tooltip: { show: false } },
+          { name: "80% band", type: "line", stack: "band", data: lead.map(function (v) { return v == null ? null : 0; }).concat(fc.hi.map(function (h, i) { return h - fc.lo[i]; })),
+            symbol: "none", lineStyle: { opacity: 0 }, areaStyle: { color: glow(c, 0.16) }, silent: true },
+          { name: "Forecast", type: "line", data: lead.concat(fc.mid), symbol: "none", smooth: 0.3, lineStyle: { width: 2, type: [5, 4], color: c }, itemStyle: { color: c },
+            markLine: { silent: true, symbol: "none", label: { formatter: "Forecast →", color: css("--muted"), fontSize: 11, position: "end", distance: 4 },
+              lineStyle: { color: css("--faint"), type: "solid", width: 1 }, data: [{ xAxis: len - 1 }] } },
+        ] : []),
       };
-      $("trend-hint").textContent = "Daily revenue with its 7-day average · click a day for details";
+      $("trend-hint").textContent = "Daily revenue with its 7-day average · click a day for details" + (fc ? " · dashed: next 30 days, shaded: 80% band" : "");
     } else {
       // by channel: weekly stacked areas so the shape stays readable
       var weeks = [], labels = [];
