@@ -28,7 +28,7 @@
   }
   function monthLabel(m) {
     var d = new Date(m + "-15T12:00:00");
-    return d.toLocaleDateString("en-US", { month: "short", year: "2-digit" });
+    return d.toLocaleDateString("en-US", { month: "short" }) + " \u2019" + String(d.getFullYear()).slice(2);
   }
   function shortDay(s) { return new Date(s + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }); }
   function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
@@ -102,29 +102,62 @@
   }
   function glow(c, a) { return "rgba(" + parseInt(c.slice(1, 3), 16) + "," + parseInt(c.slice(3, 5), 16) + "," + parseInt(c.slice(5, 7), 16) + "," + a + ")"; }
 
-  // ---------- KPI tiles ----------
+  // ---------- KPI tiles (flip for details) ----------
+  var FLIP = '<svg class="flip-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15.5-6.3L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16"/><path d="M3 21v-5h5"/></svg>';
+  function byChannel(fn, chans) {
+    return (chans || chosen()).map(function (c) { return { ch: c, v: fn(c) }; }).sort(function (a, z) { return z.v - a.v; });
+  }
+  function backList(rows, fmt, max) {
+    var top = Math.max.apply(null, rows.map(function (r) { return Math.abs(r.v); }).concat([1e-9]));
+    return '<ul class="bk">' + rows.slice(0, max || 4).map(function (r) {
+      return '<li><span>' + r.ch + '</span><b>' + fmt(r.v) + '</b><i style="--c:' + color(r.ch) + ';width:' + Math.max(3, Math.abs(r.v) / top * 100).toFixed(0) + '%"></i></li>';
+    }).join("") + '</ul>';
+  }
   function kpis() {
-    var len = state.i1 - state.i0 + 1, p1 = state.i0 - 1, p0 = state.i0 - len;
-    var cur = metrics(state.i0, state.i1), prev = p0 >= 0 ? metrics(p0, p1) : null;
+    var i0 = state.i0, i1 = state.i1, len = i1 - i0 + 1, p1 = i0 - 1, p0 = i0 - len;
+    var cur = metrics(i0, i1), prev = p0 >= 0 ? metrics(p0, p1) : null;
     var paid = paidChosen();
+    var rev = series("revenue", i0, i1), best = rev.indexOf(Math.max.apply(null, rev));
+    var prevTxt = function (v) { return prev ? "Previous " + len + " days: " + v : "No earlier period to compare"; };
     var tiles = [
-      { key: "revenue", label: "Revenue", v: money(cur.revenue), sub: "Avg order " + money(cur.aov), spark: "revenue", c: "--s1" },
-      { key: "orders", label: "Orders", v: num(cur.orders), sub: num(cur.orders / len) + " a day", spark: "orders", c: "--s3" },
-      { key: "conv", label: "Conversion rate", v: pct(cur.conv, 2), sub: num(cur.sessions) + " sessions", spark: "conv", c: "--s6" },
-      { key: "spend", label: "Ad spend", v: money(cur.spend), sub: paid.length ? paid.join(" + ") : "No paid channel selected", spark: "spend", c: "--s2", invert: true },
-      { key: "roas", label: "Return on ad spend", v: cur.roas == null ? "–" : cur.roas.toFixed(2) + "x", sub: cur.roas == null ? "Select a paid channel" : money(cur.roas, false).replace(/\.\d+$/, "") + " back per $1", spark: "roas", c: "--s4" },
-      { key: "newc", label: "New customers", v: num(cur.newc), sub: cur.spend && cur.newc ? "Ad cost " + money(cur.spend / Math.max(1, total("new_customers", state.i0, state.i1, paid))) + " each" : pct(cur.orders ? cur.newc / cur.orders : null, 0) + " of orders", spark: "new_customers", c: "--s5" },
+      { key: "revenue", label: "Revenue", v: money(cur.revenue), sub: "Avg order " + money(cur.aov), spark: "revenue", c: "--s1",
+        back: function () { return '<div class="label">Revenue by channel</div>' + backList(byChannel(function (c) { return sumRange(c, "revenue", i0, i1); }), money, 3) +
+          '<div class="foot-note">Best day ' + shortDay(D.days[i0 + best]) + ': ' + money(rev[best]) + '</div>'; } },
+      { key: "orders", label: "Orders", v: num(cur.orders), sub: num(cur.orders / len) + " a day", spark: "orders", c: "--s3",
+        back: function () { var nc = cur.newc, ret = cur.orders - nc;
+          return '<div class="label">Who ordered</div><ul class="bk"><li><span>New customers</span><b>' + num(nc) + ' · ' + pct(nc / cur.orders, 0) + '</b><i style="--c:var(--s3);width:' + (nc / cur.orders * 100).toFixed(0) + '%"></i></li><li><span>Returning customers</span><b>' + num(ret) + ' · ' + pct(ret / cur.orders, 0) + '</b><i style="--c:var(--s1);width:' + (ret / cur.orders * 100).toFixed(0) + '%"></i></li></ul>' +
+            '<div class="foot-note">' + prevTxt(prev ? num(prev.orders) : "") + '</div>'; } },
+      { key: "conv", label: "Conversion rate", v: pct(cur.conv, 2), sub: num(cur.sessions) + " sessions", spark: "conv", c: "--s6",
+        back: function () { return '<div class="label">Orders per session</div>' + backList(byChannel(function (c) { var s = sumRange(c, "sessions", i0, i1); return s ? sumRange(c, "orders", i0, i1) / s : 0; }), function (v) { return pct(v, 2); }) +
+          '<div class="foot-note">' + prevTxt(prev ? pct(prev.conv, 2) : "") + '</div>'; } },
+      { key: "spend", label: "Ad spend", v: money(cur.spend), sub: paid.length ? paid.join(" + ") : "No paid channel selected", spark: "spend", c: "--s2", invert: true,
+        back: function () { if (!paid.length) return '<div class="label">Ad spend</div><p class="hint" style="margin-top:8px">Select Paid Search or Paid Social to see spend.</p>';
+          return '<div class="label">Spend &amp; per click</div>' + backList(byChannel(function (c) { return sumRange(c, "spend", i0, i1); }, paid), money) +
+            '<ul class="bk">' + paid.map(function (c) { var cl = sumRange(c, "sessions", i0, i1); return '<li><span>' + c + ' per click</span><b>' + money(cl ? sumRange(c, "spend", i0, i1) / cl : null, false) + '</b></li>'; }).join("") + '</ul>'; } },
+      { key: "roas", label: "Return on ad spend", v: cur.roas == null ? "–" : cur.roas.toFixed(2) + "x", sub: cur.roas == null ? "Select a paid channel" : money(cur.roas, false).replace(/\.\d+$/, "") + " back per $1", spark: "roas", c: "--s4",
+        back: function () { if (!paid.length) return '<div class="label">Return on ad spend</div><p class="hint" style="margin-top:8px">Select a paid channel.</p>';
+          return '<div class="label">Per $1 of ads</div>' + backList(byChannel(function (c) { var sp = sumRange(c, "spend", i0, i1); return sp ? sumRange(c, "revenue", i0, i1) / sp : 0; }, paid), function (v) { return v.toFixed(2) + "x"; }) +
+            '<div class="foot-note">' + prevTxt(prev && prev.roas ? prev.roas.toFixed(2) + "x" : "–") + '</div>'; } },
+      { key: "newc", label: "New customers", v: num(cur.newc), sub: cur.spend && cur.newc ? "Ad cost " + money(cur.spend / Math.max(1, total("new_customers", i0, i1, paid))) + " each" : pct(cur.orders ? cur.newc / cur.orders : null, 0) + " of orders", spark: "new_customers", c: "--s5",
+        back: function () { return '<div class="label">First orders by channel</div>' + backList(byChannel(function (c) { return sumRange(c, "new_customers", i0, i1); }), num) +
+          '<div class="foot-note">' + prevTxt(prev ? num(prev.newc) : "") + '</div>'; } },
     ];
     var host = $("kpis");
     if (!host.children.length) {
       host.innerHTML = tiles.map(function (t) {
-        return '<div class="kpi" style="--k:var(' + t.c + ')"><div class="label">' + t.label + '</div><div class="value" id="kv-' + t.key +
-          '"></div><div class="row"><span id="ks-' + t.key + '"></span><span class="delta" id="kd-' + t.key + '"></span></div><div class="spark" id="sp-' + t.key + '" aria-hidden="true"></div></div>';
+        return '<div class="kpi" style="--k:var(' + t.c + ')" data-key="' + t.key + '" role="button" tabindex="0" aria-pressed="false" aria-label="' + t.label + ', press to flip for details"><div class="inner">' +
+          '<div class="face front">' + FLIP + '<div class="label">' + t.label + '</div><div class="value" id="kv-' + t.key +
+          '"></div><div class="row"><span id="ks-' + t.key + '"></span><span class="delta" id="kd-' + t.key + '"></span></div><div class="spark" id="sp-' + t.key + '" aria-hidden="true"></div></div>' +
+          '<div class="face back" id="kb-' + t.key + '"></div></div></div>';
       }).join("");
+      var flip = function (el) { el.classList.toggle("flipped"); el.setAttribute("aria-pressed", String(el.classList.contains("flipped"))); };
+      host.addEventListener("click", function (e) { var k = e.target.closest(".kpi"); if (k) flip(k); });
+      host.addEventListener("keydown", function (e) { var k = e.target.closest(".kpi"); if (k && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); flip(k); } });
     }
     tiles.forEach(function (t) {
       $("kv-" + t.key).textContent = t.v;
       $("ks-" + t.key).textContent = t.sub;
+      $("kb-" + t.key).innerHTML = t.back() + FLIP;
       var d = $("kd-" + t.key), a = cur[t.key], b = prev && prev[t.key];
       if (a == null || b == null || !b) { d.textContent = ""; d.className = "delta"; }
       else {
@@ -136,6 +169,164 @@
       sparkline("sp-" + t.key, t.spark, css(t.c));
     });
   }
+
+  // ---------- smart insights (rules over the numbers on the page) ----------
+  function insights() {
+    var i0 = state.i0, i1 = state.i1, len = i1 - i0 + 1, p0 = i0 - len, p1 = i0 - 1, has = p0 >= 0, out = [];
+    var cur = metrics(i0, i1);
+    if (has) {
+      var prev = metrics(p0, p1), ch = cur.revenue / prev.revenue - 1;
+      var drivers = byChannel(function (c) { return sumRange(c, "revenue", i0, i1) - sumRange(c, "revenue", p0, p1); });
+      var top = Math.abs(drivers[0].v) >= Math.abs(drivers[drivers.length - 1].v) ? drivers[0] : drivers[drivers.length - 1];
+      out.push({ t: ch >= 0 ? "good" : "bad", tag: ch >= 0 ? "Growing" : "Slowing",
+        p: 'Revenue is <b>' + (ch >= 0 ? "up " : "down ") + pct(Math.abs(ch)) + '</b> on the previous ' + len + ' days. <b>' + top.ch + '</b> moved it most (' + (top.v >= 0 ? "+" : "−") + money(Math.abs(top.v)) + ').',
+        go: function () { openChannel(top.ch); } });
+    } else {
+      var sh = byChannel(function (c) { return sumRange(c, "revenue", i0, i1); });
+      out.push({ t: "note", tag: "Biggest channel", p: '<b>' + sh[0].ch + '</b> brings ' + pct(sh[0].v / cur.revenue, 0) + ' of revenue over the whole period.', go: function () { openChannel(sh[0].ch); } });
+    }
+    var paid = paidChosen();
+    if (paid.length) {
+      var pr = D.paid.filter(function (c) { return state.on[c]; }).map(function (c) {
+        var sp = sumRange(c, "spend", i0, i1), nc = sumRange(c, "new_customers", i0, i1);
+        return { ch: c, roas: sp ? sumRange(c, "revenue", i0, i1) / sp : 0, cac: nc ? sp / nc : 0, ltv: D.ltv_180[c] };
+      }).sort(function (a, z) { return z.roas - a.roas; });
+      var w = pr[pr.length - 1];
+      out.push({ t: w.ltv / w.cac >= 3 ? "good" : "note", tag: "Ad money",
+        p: pr.length > 1 ? '<b>' + pr[0].ch + '</b> returns <b>' + pr[0].roas.toFixed(1) + 'x</b> per ad dollar vs ' + w.roas.toFixed(1) + 'x for ' + w.ch + '. A new ' + w.ch + ' customer costs ' + money(w.cac) + ' and spends ' + money(w.ltv) + ' in 180 days.'
+          : '<b>' + w.ch + '</b> returns <b>' + w.roas.toFixed(1) + 'x</b>; a new customer costs ' + money(w.cac) + ' and spends ' + money(w.ltv) + ' in 180 days.',
+        go: function () { openChannel(w.ch); } });
+    }
+    var st = [["sessions", "views", "product view"], ["views", "carts", "add to cart"], ["carts", "checkouts", "checkout"], ["checkouts", "orders", "order"]];
+    var rates = st.map(function (s) { var a = total(s[0], i0, i1); return a ? total(s[1], i0, i1) / a : 1; });
+    var wi = rates.indexOf(Math.min.apply(null, rates));
+    var fp = "";
+    if (has) { var a2 = total(st[wi][0], p0, p1), pv = a2 ? total(st[wi][1], p0, p1) / a2 : null; if (pv) fp = ' (' + (rates[wi] >= pv ? "better" : "worse") + ' than ' + pct(pv, 1) + ' before)'; }
+    out.push({ t: "bad", tag: "Biggest leak", p: 'Only <b>' + pct(rates[wi], 1) + '</b> move on to <b>' + st[wi][2] + '</b>' + fp + '. Fixing this step lifts every channel.',
+      go: function () { scrollToCard("funnel"); } });
+    var ms = monthSpan(), cur3 = gridSum(D.products, ms[0], ms[1]);
+    var span = ms[1] - ms[0] + 1, q0 = ms[0] - span;
+    var prodRows = Object.keys(cur3).map(function (k) { return { p: k, v: cur3[k] }; }).sort(function (a, z) { return z.v - a.v; });
+    if (q0 >= 0) {
+      var before = gridSum(D.products, q0, ms[0] - 1);
+      var g = Object.keys(cur3).filter(function (k) { return before[k] > 2000; }).map(function (k) { return { p: k, g: cur3[k] / before[k] - 1 }; }).sort(function (a, z) { return z.g - a.g; })[0];
+      out.push({ t: "good", tag: "Rising product", p: '<b>' + g.p + '</b> sales are up <b>' + pct(g.g, 0) + '</b> on the months before. Top seller overall: ' + prodRows[0].p + '.', go: function () { openProduct(g.p); } });
+    } else out.push({ t: "note", tag: "Top product", p: '<b>' + prodRows[0].p + '</b> leads with ' + money(prodRows[0].v) + ' in these months.', go: function () { openProduct(prodRows[0].p); } });
+    var grid = [0, 0, 0, 0, 0, 0, 0].map(function () { return new Array(24).fill(0); });
+    chosen().forEach(function (c) { D.heat[c].forEach(function (row, d) { row.forEach(function (v, h) { grid[d][h] += v; }); }); });
+    var best = { d: 0, h: 0, v: -1 }, wk = 0, all = 0;
+    grid.forEach(function (row, d) { row.forEach(function (v, h) { all += v; if (d >= 5) wk += v; if (v > best.v) best = { d: d, h: h, v: v }; }); });
+    out.push({ t: "note", tag: "Best time", p: 'Orders peak on <b>' + WEEK[best.d] + ' ' + hour(best.h) + '–' + hour(best.h + 1) + '</b>. Weekends bring ' + pct(wk / all, 0) + ' of orders; schedule emails and ad boosts for the evening.',
+      go: function () { scrollToCard("c-heat"); } });
+    var host = $("insights");
+    host.innerHTML = out.map(function (o, i) { return '<div class="ins"><span class="tag2 ' + o.t + '">' + o.tag + '</span><p>' + o.p + '</p><button type="button" data-i="' + i + '">Show me →</button></div>'; }).join("");
+    host.onclick = function (e) { var b = e.target.closest("button[data-i]"); if (b) out[+b.dataset.i].go(); };
+  }
+  function scrollToCard(id) {
+    var el = $(id).closest(".card"); el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.animate([{ boxShadow: "0 0 0 2px " + css("--accent") }, { boxShadow: "0 0 0 0 transparent" }], { duration: 1600 });
+  }
+
+  // ---------- drill-through drawer ----------
+  var lastFocus = null;
+  function drawer(o) {
+    $("dr-kicker").textContent = o.kicker; $("dr-title").textContent = o.title; $("dr-sub").textContent = o.sub || "";
+    $("dr-stats").innerHTML = o.stats.map(function (s) { return '<div><span>' + s[0] + '</span><b>' + s[1] + '</b></div>'; }).join("");
+    $("dr-c1-title").textContent = o.c1t; $("dr-c2-title").textContent = o.c2t;
+    $("dr-list-wrap").hidden = !o.list; $("dr-list-title").textContent = o.listT || ""; $("dr-list").innerHTML = o.list || "";
+    $("dr-actions").innerHTML = (o.actions || []).map(function (a, i) { return '<button type="button" class="' + (i === 0 ? "primary" : "") + '" data-a="' + i + '">' + a[0] + '</button>'; }).join("") + '<button type="button" data-close>Close</button>';
+    $("dr-actions").onclick = function (e) { var b = e.target.closest("button"); if (!b) return; if (b.hasAttribute("data-close")) return closeDrawer(); o.actions[+b.dataset.a][1](); };
+    lastFocus = document.activeElement;
+    var dr = $("drawer"), sc = $("scrim");
+    sc.hidden = false; requestAnimationFrame(function () { sc.classList.add("on"); dr.classList.add("open"); });
+    dr.setAttribute("aria-hidden", "false"); dr.scrollTop = 0;
+    setTimeout(function () {
+      chart("dr-c1").setOption(o.c1(), true); chart("dr-c2").setOption(o.c2(), true);
+      chart("dr-c1").resize(); chart("dr-c2").resize(); $("dr-close").focus();
+    }, 60);
+  }
+  function closeDrawer() {
+    var dr = $("drawer"), sc = $("scrim");
+    if (!dr.classList.contains("open")) return;
+    dr.classList.remove("open"); sc.classList.remove("on"); dr.setAttribute("aria-hidden", "true");
+    setTimeout(function () { sc.hidden = true; }, 260);
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+  function lineOpt(labels, values, col, fmt, mark) {
+    var b = base();
+    return { textStyle: b.textStyle,
+      tooltip: Object.assign({}, b.tooltip, { trigger: "axis", formatter: function (p) { return '<b>' + p[0].axisValue + '</b><br>' + p.map(function (s) { return s.marker + s.seriesName + ': <b>' + fmt(s.value) + '</b>'; }).join("<br>"); } }),
+      grid: Object.assign({}, b.grid, { top: 12 }),
+      xAxis: axis({ type: "category", data: labels, boundaryGap: false, splitLine: { show: false }, axisLabel: Object.assign({}, b.axis.axisLabel, { hideOverlap: true }) }),
+      yAxis: axis({ type: "value", axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: fmt }) }),
+      series: [{ name: values.name || "Revenue", type: "line", data: values, smooth: 0.3, symbol: "none", lineStyle: { width: 2.5, color: col },
+        areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: glow(col, 0.4) }, { offset: 1, color: glow(col, 0.02) }]) },
+        markArea: mark ? { silent: true, itemStyle: { color: glow(css("--accent"), 0.08) }, data: [[{ xAxis: mark[0] }, { xAxis: mark[1] }]] } : undefined }] };
+  }
+  function barOpt(names, values, cols, fmt) {
+    var b = base();
+    return { textStyle: b.textStyle,
+      tooltip: Object.assign({}, b.tooltip, { trigger: "item", formatter: function (p) { return '<b>' + p.name + '</b><br>' + fmt(p.value); } }),
+      grid: { left: 8, right: 60, top: 4, bottom: 4, containLabel: true },
+      xAxis: { type: "value", show: false },
+      yAxis: axis({ type: "category", data: names, inverse: true, axisLine: { show: false }, axisLabel: { color: css("--text"), fontSize: 12 } }),
+      series: [{ type: "bar", barWidth: 14, data: values.map(function (v, i) { return { value: v, itemStyle: { color: cols[i], borderRadius: [0, 4, 4, 0] } }; }),
+        label: { show: true, position: "right", color: css("--muted"), fontSize: 11, formatter: function (p) { return fmt(p.value); } } }] };
+  }
+  function openChannel(ch) {
+    var i0 = state.i0, i1 = state.i1, col = color(ch), isPaid = D.paid.indexOf(ch) >= 0;
+    var rev = sumRange(ch, "revenue", i0, i1), o = sumRange(ch, "orders", i0, i1), s = sumRange(ch, "sessions", i0, i1), sp = isPaid ? sumRange(ch, "spend", i0, i1) : 0, nc = sumRange(ch, "new_customers", i0, i1);
+    var stats = [["Revenue", money(rev)], ["Orders", num(o)], ["Conversion", pct(s ? o / s : null, 2)], ["Avg order", money(o ? rev / o : null)], ["New customers", num(nc)]];
+    stats.push(isPaid ? ["Return on ads", (sp ? rev / sp : 0).toFixed(2) + "x"] : ["Share of revenue", pct(rev / metrics(i0, i1).revenue, 0)]);
+    var days = D.days.slice(i0, i1 + 1), d = D.daily[ch].revenue.slice(i0, i1 + 1);
+    var steps = [["Sessions", "sessions"], ["Viewed", "views"], ["Cart", "carts"], ["Checkout", "checkouts"], ["Ordered", "orders"]];
+    var ms = monthSpan(), prods = Object.keys(D.products).map(function (p) { var v = 0; for (var m = ms[0]; m <= ms[1]; m++) v += D.products[p][ch][m]; return { p: p, v: v }; }).sort(function (a, z) { return z.v - a.v; }).slice(0, 5);
+    drawer({ kicker: isPaid ? "Paid channel" : "Channel", title: ch, sub: $("range-label").textContent, stats: stats,
+      c1t: "Daily revenue", c1: function () { return lineOpt(days.map(shortDay), d, col, function (v) { return money(v); }); },
+      c2t: "Funnel for " + ch, c2: function () { return barOpt(steps.map(function (x) { return x[0]; }), steps.map(function (x) { return sumRange(ch, x[1], i0, i1); }), steps.map(function (_, i) { return glow(col, 1 - i * 0.15); }), num); },
+      listT: "Top products from " + ch,
+      list: '<table><tbody>' + prods.map(function (r) { return '<tr class="click-row" data-p="' + r.p + '"><td>' + r.p + ' <span class="cat">' + D.product_category[r.p] + '</span></td><td>' + money(r.v) + '</td></tr>'; }).join("") + '</tbody></table>',
+      actions: [["Show only " + ch, function () { D.channels.forEach(function (c) { state.on[c] = c === ch; }); syncChips(); closeDrawer(); draw(); }]] });
+    $("dr-list").onclick = function (e) { var r = e.target.closest("tr[data-p]"); if (r) openProduct(r.dataset.p); };
+  }
+  function openProduct(p) {
+    var ms = monthSpan(), rev = 0, u = 0, col = css("--s1");
+    chosen().forEach(function (c) { for (var m = ms[0]; m <= ms[1]; m++) { rev += D.products[p][c][m]; u += D.product_units[p][c][m]; } });
+    var monthly = D.months.map(function (_, m) { var v = 0; chosen().forEach(function (c) { v += D.products[p][c][m]; }); return v; });
+    var chans = chosen().map(function (c) { var v = 0; for (var m = ms[0]; m <= ms[1]; m++) v += D.products[p][c][m]; return { ch: c, v: v }; }).sort(function (a, z) { return z.v - a.v; });
+    var all = gridSum(D.products, ms[0], ms[1]), rank = Object.keys(all).sort(function (a, z) { return all[z] - all[a]; }).indexOf(p) + 1;
+    drawer({ kicker: "Product · " + D.product_category[p], title: p, sub: monthLabel(D.months[ms[0]]) + " – " + monthLabel(D.months[ms[1]]), stats: [["Revenue", money(rev)], ["Units", num(u)], ["Avg price", money(u ? rev / u : null)], ["Rank", "#" + rank + " of " + Object.keys(all).length], ["Best month", monthLabel(D.months[monthly.indexOf(Math.max.apply(null, monthly))])], ["Category", D.product_category[p]]],
+      c1t: "Monthly revenue, whole period (selected months shaded)", c1: function () { return lineOpt(D.months.map(monthLabel), monthly, col, function (v) { return money(v); }, [monthLabel(D.months[ms[0]]), monthLabel(D.months[ms[1]])]); },
+      c2t: "Which channels sell it", c2: function () { return barOpt(chans.map(function (r) { return r.ch; }), chans.map(function (r) { return r.v; }), chans.map(function (r) { return color(r.ch); }), function (v) { return money(v); }); },
+      actions: [] });
+  }
+  function openRegion(r) {
+    var ms = monthSpan(), rev = 0, col = D.region_country[r] === "Canada" ? css("--s5") : css("--s1");
+    var monthly = D.months.map(function (_, m) { var v = 0; chosen().forEach(function (c) { v += D.regions[r][c][m]; }); return v; });
+    var chans = chosen().map(function (c) { var v = 0; for (var m = ms[0]; m <= ms[1]; m++) v += D.regions[r][c][m]; return { ch: c, v: v }; }).sort(function (a, z) { return z.v - a.v; });
+    chans.forEach(function (x) { rev += x.v; });
+    var all = gridSum(D.regions, ms[0], ms[1]), t = 0; Object.keys(all).forEach(function (k) { t += all[k]; });
+    var a = monthly.slice(ms[0], ms[1] + 1), grow = a.length > 1 && a[0] ? a[a.length - 1] / a[0] - 1 : null;
+    drawer({ kicker: D.region_country[r], title: r, sub: monthLabel(D.months[ms[0]]) + " – " + monthLabel(D.months[ms[1]]), stats: [["Revenue", money(rev)], ["Share", pct(t ? rev / t : null, 1)], ["First to last month", grow == null ? "–" : (grow >= 0 ? "+" : "") + pct(grow, 0)]],
+      c1t: "Monthly revenue, whole period (selected months shaded)", c1: function () { return lineOpt(D.months.map(monthLabel), monthly, col, function (v) { return money(v); }, [monthLabel(D.months[ms[0]]), monthLabel(D.months[ms[1]])]); },
+      c2t: "Revenue by channel", c2: function () { return barOpt(chans.map(function (x) { return x.ch; }), chans.map(function (x) { return x.v; }), chans.map(function (x) { return color(x.ch); }), function (v) { return money(v); }); },
+      actions: [] });
+  }
+  function openDay(i) {
+    var rows = chosen().map(function (c) { return { ch: c, v: D.daily[c].revenue[i], o: D.daily[c].orders[i], s: D.daily[c].sessions[i] }; }).sort(function (a, z) { return z.v - a.v; });
+    var rev = 0, o = 0, s = 0; rows.forEach(function (r) { rev += r.v; o += r.o; s += r.s; });
+    var w0 = Math.max(0, i - 13), w1 = Math.min(D.days.length - 1, i + 7), around = [], labels = [];
+    for (var k = w0; k <= w1; k++) { var v = 0; chosen().forEach(function (c) { v += D.daily[c].revenue[k]; }); around.push(k === i ? { value: v, itemStyle: { color: css("--s4") } } : v); labels.push(shortDay(D.days[k])); }
+    var b = base();
+    drawer({ kicker: new Date(D.days[i] + "T12:00:00").toLocaleDateString("en-US", { weekday: "long" }), title: dateLabel(D.days[i]), sub: "One day, selected channels", stats: [["Revenue", money(rev)], ["Orders", num(o)], ["Conversion", pct(s ? o / s : null, 2)]],
+      c1t: "The days around it", c1: function () { return { textStyle: b.textStyle, tooltip: Object.assign({}, b.tooltip, { trigger: "axis", formatter: function (p) { return '<b>' + p[0].axisValue + '</b><br>' + money(typeof p[0].value === "number" ? p[0].value : p[0].data.value, false); } }), grid: Object.assign({}, b.grid, { top: 12 }),
+        xAxis: axis({ type: "category", data: labels, axisLabel: Object.assign({}, b.axis.axisLabel, { hideOverlap: true }) }), yAxis: axis({ type: "value", axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: function (v) { return money(v); } }) }),
+        series: [{ type: "bar", data: around, barWidth: "60%", itemStyle: { color: glow(css("--s1"), 0.6), borderRadius: [3, 3, 0, 0] } }] }; },
+      c2t: "Revenue by channel that day", c2: function () { return barOpt(rows.map(function (r) { return r.ch; }), rows.map(function (r) { return r.v; }), rows.map(function (r) { return color(r.ch); }), function (v) { return money(v); }); },
+      actions: [] });
+  }
+  function syncChips() { document.querySelectorAll(".chip[data-ch]").forEach(function (c) { c.setAttribute("aria-pressed", String(!!state.on[c.dataset.ch])); }); }
+
   function weekly(arr) {
     var out = []; for (var i = 0; i < arr.length; i += 7) { var s = 0; for (var j = i; j < Math.min(i + 7, arr.length); j++) s += arr[j]; out.push(s); } return out;
   }
@@ -173,23 +364,28 @@
       opt = {
         tooltip: Object.assign({}, b.tooltip, { trigger: "axis", axisPointer: { type: "line", lineStyle: { color: css("--faint") } },
           formatter: function (p) {
-            return '<b>' + dateLabel(days[p[0].dataIndex]) + '</b><br>' + p.map(function (s) {
-              return s.marker + s.seriesName + ': <b>' + money(s.value, false) + '</b>';
-            }).join("<br>");
+            var k = i0 + p[0].dataIndex, ord = 0, top = null;
+            chosen().forEach(function (c) { ord += D.daily[c].orders[k]; if (!top || D.daily[c].revenue[k] > D.daily[top].revenue[k]) top = c; });
+            var wk = k - 7 >= 0 ? chosen().reduce(function (s, c) { return s + D.daily[c].revenue[k - 7]; }, 0) : null, v = rev[p[0].dataIndex];
+            var vs = wk ? '<span style="color:' + (v >= wk ? css("--good") : css("--bad")) + '">' + (v >= wk ? "▲ " : "▼ ") + pct(Math.abs(v / wk - 1), 0) + '</span> vs a week before' : "";
+            return '<div style="min-width:200px"><b>' + new Date(days[p[0].dataIndex] + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }) + '</b><br>' +
+              p.map(function (s) { return s.marker + s.seriesName + ': <b>' + money(s.value, false) + '</b>'; }).join("<br>") +
+              '<br><span style="opacity:.75">' + num(ord) + ' orders · top channel ' + top + '</span>' + (vs ? '<br>' + vs : "") +
+              '<br><span style="opacity:.6;font-size:11px">Click for this day\'s details</span></div>';
           } }),
         grid: b.grid,
         xAxis: axis({ type: "category", data: days, boundaryGap: false, axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: function (v) { return len <= 100 ? shortDay(v) : monthLabel(v.slice(0, 7)); }, hideOverlap: true }), splitLine: { show: false } }),
         yAxis: axis({ type: "value", axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: function (v) { return money(v); } }) }),
         series: [
-          { name: "Daily revenue", type: "line", data: rev, symbol: "none", lineStyle: { width: 1, color: glow(c, 0.55) },
+          { name: "Daily revenue", type: "line", data: rev, symbol: "none", itemStyle: { color: c }, lineStyle: { width: 1, color: glow(c, 0.55) },
             areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: glow(c, 0.45) }, { offset: 1, color: glow(c, 0.02) }]) },
             markPoint: { symbol: "circle", symbolSize: 9, itemStyle: { color: c, borderColor: css("--card"), borderWidth: 2 },
               label: { show: true, position: peak > len * 0.75 ? "left" : "top", distance: 8, color: css("--text"), fontSize: 11, formatter: function () { return "Peak " + money(rev[peak]) + " · " + shortDay(days[peak]); } },
               data: [{ coord: [peak, rev[peak]] }] } },
-          { name: "7-day average", type: "line", data: avg, symbol: "none", smooth: 0.3, lineStyle: { width: 2.5, color: css("--text"), opacity: 0.85 } },
+          { name: "7-day average", type: "line", data: avg, symbol: "none", smooth: 0.3, itemStyle: { color: css("--text") }, lineStyle: { width: 2.5, color: css("--text"), opacity: 0.85 } },
         ],
       };
-      $("trend-hint").textContent = "Daily revenue with its 7-day average";
+      $("trend-hint").textContent = "Daily revenue with its 7-day average · click a day for details";
     } else {
       // by channel: weekly stacked areas so the shape stays readable
       var weeks = [], labels = [];
@@ -344,7 +540,7 @@
     var rows = Object.keys(rev).map(function (k) { return { p: k, v: rev[k], u: units[k] }; }).sort(function (a, z) { return z.v - a.v; }).slice(0, 8);
     var top = rows.length ? rows[0].v : 1;
     $("products").innerHTML = '<table><thead><tr><th>Product</th><th>Units</th><th>Revenue</th></tr></thead><tbody>' + rows.map(function (r, i) {
-      return '<tr><td>' + (i + 1) + '. ' + r.p + ' <span class="cat">' + D.product_category[r.p] + '</span><span class="pbar" style="width:' + (r.v / top * 100).toFixed(1) + '%"></span></td><td>' + num(r.u) + '</td><td>' + money(r.v) + '</td></tr>';
+      return '<tr class="click-row" data-p="' + r.p + '" tabindex="0"><td>' + (i + 1) + '. ' + r.p + ' <span class="cat">' + D.product_category[r.p] + '</span><span class="pbar" style="width:' + (r.v / top * 100).toFixed(1) + '%"></span></td><td>' + num(r.u) + '</td><td>' + money(r.v) + '</td></tr>';
     }).join("") + '</tbody></table>';
   }
 
@@ -418,7 +614,7 @@
         else if (state.on[ch] && n === 1) { D.channels.forEach(function (c) { state.on[c] = true; }); }
         else state.on[ch] = !state.on[ch];
       }
-      host.querySelectorAll(".chip[data-ch]").forEach(function (c) { c.setAttribute("aria-pressed", String(!!state.on[c.dataset.ch])); });
+      syncChips();
       draw();
     });
   }
@@ -431,7 +627,7 @@
   }
 
   function draw() {
-    kpis(); trend(); share(); funnel(); paid(); cohort(); heat(); products(); categories(); regions();
+    kpis(); insights(); trend(); share(); funnel(); paid(); cohort(); heat(); products(); categories(); regions();
     var m = metrics(state.i0, state.i1);
     $("status").textContent = "Showing " + chosen().length + " channels, " + $("range-label").textContent + ": revenue " + money(m.revenue) + ", " + num(m.orders) + " orders.";
   }
@@ -462,6 +658,18 @@
       try { localStorage.setItem("ra-theme", t); } catch (e) {}
       themeButton(); draw();
     });
+    chart("c-share").on("click", function (p) { if (p.name) openChannel(p.name); });
+    chart("c-paid").on("click", function (p) { openChannel(D.paid[p.dataIndex]); });
+    chart("c-region").on("click", function (p) { if (p.seriesIndex === 0) openRegion(p.name); });
+    chart("c-trend").getZr().on("click", function (e) {
+      if (state.mode !== "total") return;
+      var pt = chart("c-trend").convertFromPixel({ seriesIndex: 0 }, [e.offsetX, e.offsetY]);
+      if (pt && pt[0] >= 0 && pt[0] <= state.i1 - state.i0) openDay(state.i0 + Math.round(pt[0]));
+    });
+    $("products").addEventListener("click", function (e) { var r = e.target.closest("tr[data-p]"); if (r) openProduct(r.dataset.p); });
+    $("products").addEventListener("keydown", function (e) { var r = e.target.closest("tr[data-p]"); if (r && e.key === "Enter") openProduct(r.dataset.p); });
+    $("scrim").addEventListener("click", closeDrawer); $("dr-close").addEventListener("click", closeDrawer);
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeDrawer(); });
     var t; window.addEventListener("resize", function () { clearTimeout(t); t = setTimeout(function () { Object.keys(charts).forEach(function (k) { charts[k].resize(); }); }, 120); });
     draw();
   }

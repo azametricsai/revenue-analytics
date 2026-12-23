@@ -172,3 +172,78 @@ tr:last-child td { border-bottom: 0; }
   .seg button, .chip { min-height: 36px; }
 }
 @media (prefers-reduced-motion: reduce) { .fstep .fill { transition: none; } }
+
+/* ---------- flip cards ---------- */
+.kpi { padding: 0; perspective: 1200px; background: none; border: 0; box-shadow: none; overflow: visible; cursor: pointer; }
+.kpi::before { display: none; }
+.kpi .inner { position: relative; height: 100%; transition: transform .6s cubic-bezier(.2,.7,.2,1); transform-style: preserve-3d; }
+.kpi.flipped .inner { transform: rotateY(180deg); }
+.kpi .face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--radius); padding: 14px 16px 10px; box-shadow: var(--shadow); overflow: hidden; }
+.kpi .face::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 2px; background: linear-gradient(90deg, var(--k), transparent); }
+.kpi .back { transform: rotateY(180deg); background: linear-gradient(160deg, color-mix(in srgb, var(--k) 16%, var(--card)), var(--card) 70%); padding: 12px 14px; }
+.kpi:hover .front { border-color: color-mix(in srgb, var(--k) 45%, var(--line)); }
+.kpi .face .label { padding-right: 22px; }
+.kpi .flip-ico { position: absolute; right: 10px; top: 10px; width: 16px; height: 16px; color: var(--faint); opacity: .7; }
+.kpi:hover .flip-ico { color: var(--k); opacity: 1; }
+.kpi .back .label { display: flex; justify-content: space-between; }
+.kpi .bk { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; }
+.kpi .bk li { display: grid; grid-template-columns: 1fr auto; gap: 6px; font-size: 11.5px; align-items: center; }
+.kpi .bk li span:first-child { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi .bk li b { font-variant-numeric: tabular-nums; font-weight: 600; }
+.kpi .bk li i { grid-column: 1 / -1; height: 3px; border-radius: 3px; background: var(--c, var(--k)); opacity: .85; }
+.kpi .back .foot-note { position: absolute; left: 14px; right: 14px; bottom: 8px; font-size: 11px; color: var(--muted); }
+.kpi { height: 152px; min-height: 0; }
+@media (prefers-reduced-motion: reduce) { .kpi .inner { transition: none; } }
+
+/* ---------- insights ---------- */
+.insights { margin-bottom: 14px; position: relative; overflow: hidden; }
+.insights::after { content: ""; position: absolute; inset: auto -20% -60% auto; width: 420px; height: 420px; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--s5) 14%, transparent), transparent 65%); pointer-events: none; }
+.spark-ico { display: inline-block; width: 18px; height: 18px; margin-right: 8px; vertical-align: -3px; border-radius: 6px;
+  background: conic-gradient(from 200deg, var(--s1), var(--s5), var(--s4), var(--s1)); box-shadow: 0 0 14px color-mix(in srgb, var(--s5) 45%, transparent); }
+.ins-list { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; position: relative; z-index: 1; }
+.ins { background: var(--card-2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 13px; display: flex; flex-direction: column; gap: 6px;
+  animation: ins-in .45s ease both; }
+.ins:nth-child(2) { animation-delay: .06s; } .ins:nth-child(3) { animation-delay: .12s; } .ins:nth-child(4) { animation-delay: .18s; } .ins:nth-child(5) { animation-delay: .24s; }
+@keyframes ins-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.ins .tag2 { align-self: flex-start; font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; }
+.ins .tag2.good { color: var(--good); background: color-mix(in srgb, var(--good) 14%, transparent); }
+.ins .tag2.bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.ins .tag2.note { color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.ins p { margin: 0; font-size: 13px; line-height: 1.45; }
+.ins p b { font-weight: 650; }
+.ins button { margin-top: auto; align-self: flex-start; border: 0; background: none; color: var(--accent); font-weight: 600; font-size: 12px; cursor: pointer; padding: 2px 0; }
+.ins button:hover { text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) { .ins { animation: none; } }
+
+/* ---------- drill-through drawer ---------- */
+.scrim { position: fixed; inset: 0; background: #02060f80; backdrop-filter: blur(2px); z-index: 20; opacity: 0; transition: opacity .25s; }
+.scrim.on { opacity: 1; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 100%); z-index: 21; background: var(--card); border-left: 1px solid var(--line);
+  box-shadow: -20px 0 60px #0006; transform: translateX(105%); transition: transform .32s cubic-bezier(.2,.7,.2,1); overflow-y: auto; padding: 18px 20px 28px; }
+.drawer.open { transform: none; }
+.drawer > header { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
+.drawer h2 { font-size: 20px; }
+.kicker { margin: 0 0 2px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.dr-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 8px; }
+.dr-stats div { background: var(--card-2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; }
+.dr-stats span { display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+.dr-stats b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.dr-block { margin-top: 12px; }
+.dr-block h3 { margin: 0 0 4px; font-size: 13px; font-weight: 650; color: var(--muted); }
+.chart.short { height: 210px; }
+.dr-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.dr-actions button { border: 1px solid var(--line); background: var(--card-2); border-radius: 9px; padding: 8px 12px; cursor: pointer; font-weight: 600; font-size: 13px; }
+.dr-actions button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.click-row { cursor: pointer; }
+.click-row:hover td { background: var(--card-2); }
+
+@media (max-width: 1180px) { .ins-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .ins-list { grid-template-columns: 1fr; }
+  .kpi { height: 146px; }
+  .kpi .face { padding: 12px 12px 8px; }
+  .drawer { padding: 14px 14px 24px; }
+  .dr-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

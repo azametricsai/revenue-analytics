@@ -43,6 +43,12 @@
 <main id="main">
   <section class="kpis" id="kpis" aria-label="Key numbers"></section>
 
+  <section class="card insights" aria-labelledby="ins-title">
+    <header><h2 id="ins-title"><span class="spark-ico" aria-hidden="true"></span>Smart insights</h2>
+      <p class="hint">Written automatically from the numbers on this page. They change with your dates and channels. Click "Show me" to open the details.</p></header>
+    <div class="ins-list" id="insights"></div>
+  </section>
+
   <section class="grid">
     <article class="card span-8">
       <header><h2>Revenue</h2><p class="hint" id="trend-hint"></p>
@@ -53,7 +59,7 @@
       <div class="chart tall" id="c-trend" role="img"></div>
     </article>
     <article class="card span-4">
-      <header><h2>Where revenue comes from</h2><p class="hint">Share of revenue by channel</p></header>
+      <header><h2>Where revenue comes from</h2><p class="hint">Share of revenue by channel · click a bar for details</p></header>
       <div class="chart tall" id="c-share" role="img"></div>
     </article>
 
@@ -62,7 +68,7 @@
       <div class="funnel" id="funnel"></div>
     </article>
     <article class="card span-6">
-      <header><h2>Paid channels: spend and return</h2><p class="hint">What each ad dollar brought back</p></header>
+      <header><h2>Paid channels: spend and return</h2><p class="hint">What each ad dollar brought back · click a channel for details</p></header>
       <div class="chart" id="c-paid" role="img"></div>
       <div class="paid-table" id="paid-table"></div>
     </article>
@@ -77,7 +83,7 @@
     </article>
 
     <article class="card span-5">
-      <header><h2>Top products</h2><p class="hint">By revenue in the selected months</p></header>
+      <header><h2>Top products</h2><p class="hint">By revenue in the selected months · click a product for details</p></header>
       <div class="table" id="products"></div>
     </article>
     <article class="card span-7">
@@ -86,13 +92,26 @@
     </article>
 
     <article class="card span-12">
-      <header><h2>Revenue by province and state</h2><p class="hint">Selected months · Canada and USA</p></header>
+      <header><h2>Revenue by province and state</h2><p class="hint">Selected months · Canada and USA · click a bar for details</p></header>
       <div class="chart" id="c-region" role="img"></div>
     </article>
   </section>
 
   <p class="status" id="status" role="status" aria-live="polite"></p>
 </main>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" aria-hidden="true" aria-labelledby="dr-title" role="dialog">
+  <header>
+    <div><p class="kicker" id="dr-kicker"></p><h2 id="dr-title"></h2><p class="hint" id="dr-sub"></p></div>
+    <button class="icon" id="dr-close" type="button" aria-label="Close details"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </header>
+  <div class="dr-stats" id="dr-stats"></div>
+  <div class="dr-block"><h3 id="dr-c1-title"></h3><div class="chart" id="dr-c1"></div></div>
+  <div class="dr-block"><h3 id="dr-c2-title"></h3><div class="chart short" id="dr-c2"></div></div>
+  <div class="dr-block" id="dr-list-wrap"><h3 id="dr-list-title"></h3><div class="table" id="dr-list"></div></div>
+  <div class="dr-actions" id="dr-actions"></div>
+</aside>
 
 <footer class="foot">
   <p><strong>Sample data.</strong> Northlake Home Co. is a made-up store; every number on this page comes from <code>scripts/make_sample.py</code>, not from a real business.</p>
