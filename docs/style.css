@@ -145,6 +145,11 @@ tr:last-child td { border-bottom: 0; }
 .table td:first-child { max-width: 220px; }
 
 .status { position: absolute; left: -9999px; }
+.toast { position: fixed; left: 50%; bottom: 22px; z-index: 60; max-width: min(92vw, 520px); transform: translate(-50%, 12px); opacity: 0;
+  background: var(--card-2); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 10px 16px; font-size: 13px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .28); transition: opacity .2s, transform .2s; pointer-events: none; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
 .foot { max-width: 1480px; margin: 0 auto; padding: 8px 28px 36px; color: var(--muted); font-size: 12px; }
 .foot p { margin: 4px 0; }
 .foot code { font-family: var(--mono); font-size: 11px; }
@@ -168,6 +173,10 @@ tr:last-child td { border-bottom: 0; }
   .fstep { grid-template-columns: 86px 1fr 52px; gap: 8px; }
   .fstep .rate span { display: none; }
   .controls { width: 100%; }
+  /* phone: range buttons and the two icons on one row, the dates under them */
+  #presets { order: 1; } #csv { order: 2; margin-left: auto; } #theme { order: 3; }
+  .controls .date { order: 4; flex: 1 1 40%; min-width: 0; }
+  .controls .date input { width: 100%; min-width: 0; }
   .date { flex: 1; } .date input { width: 100%; }
   .seg button, .chip { min-height: 36px; }
 }

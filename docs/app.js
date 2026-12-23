@@ -670,6 +670,40 @@
       draw();
     });
   }
+  // ---------- CSV of what's on screen ----------
+  // one row per day and channel for the chosen dates and channels, so it opens straight into Excel or Power BI
+  var CSV_COLS = [["sessions", "sessions"], ["product_views", "views"], ["add_to_cart", "carts"], ["checkouts", "checkouts"],
+    ["orders", "orders"], ["revenue", "revenue"], ["margin", "margin"], ["discount", "discount"],
+    ["new_customers", "new_customers"], ["ad_spend", "spend"]];
+  function csvText() {
+    var rows = [["date", "channel"].concat(CSV_COLS.map(function (c) { return c[0]; })).join(",")];
+    for (var i = state.i0; i <= state.i1; i++) {
+      chosen().forEach(function (ch) {
+        var d = D.daily[ch];
+        rows.push([D.days[i], '"' + ch + '"'].concat(CSV_COLS.map(function (c) {
+          var a = d[c[1]]; return a ? +a[i].toFixed(2) : "";
+        })).join(","));
+      });
+    }
+    return rows.join("\r\n") + "\r\n";
+  }
+  var toastTimer;
+  function status(msg) {
+    $("status").textContent = msg;
+    var t = $("toast"); t.textContent = msg; t.hidden = false;
+    requestAnimationFrame(function () { t.classList.add("show"); });
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove("show"); setTimeout(function () { t.hidden = true; }, 250); }, 3500);
+  }
+  function downloadCsv() {
+    if (!chosen().length) { status("Pick at least one channel to download."); return; }
+    var name = "northlake-sample_" + D.days[state.i0] + "_to_" + D.days[state.i1] + ".csv";
+    var url = URL.createObjectURL(new Blob([csvText()], { type: "text/csv;charset=utf-8" }));
+    var a = document.createElement("a"); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    status("Downloaded " + name + ": " + ((state.i1 - state.i0 + 1) * chosen().length).toLocaleString("en-US") + " rows (one per day and channel).");
+  }
+
   function themeButton() {
     var b = $("theme"), dark = document.documentElement.dataset.theme === "dark";
     b.innerHTML = dark
@@ -704,6 +738,7 @@
       var b = e.target.closest("button"); if (!b) return; state.mode = b.dataset.mode;
       this.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); }); trend();
     });
+    $("csv").addEventListener("click", downloadCsv);
     $("theme").addEventListener("click", function () {
       var t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
       document.documentElement.dataset.theme = t;
