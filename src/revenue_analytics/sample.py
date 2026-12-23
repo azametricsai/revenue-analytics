@@ -97,6 +97,24 @@ WEEKDAY = [1.06, 1.0, 0.97, 0.99, 0.94, 0.88, 1.08]  # Mon..Sun traffic
 HOURS = [0.2, 0.12, 0.08, 0.06, 0.07, 0.14, 0.32, 0.55, 0.78, 0.92, 1.0, 1.05,
          1.12, 1.08, 1.0, 0.98, 1.02, 1.1, 1.22, 1.38, 1.46, 1.3, 0.92, 0.48]
 
+# weekends start later and stay busy through the afternoon
+WEEKEND_HOURS = [0.3, 0.2, 0.12, 0.08, 0.06, 0.07, 0.12, 0.25, 0.48, 0.8, 1.12, 1.3,
+                 1.36, 1.34, 1.3, 1.26, 1.2, 1.12, 1.08, 1.12, 1.14, 1.04, 0.8, 0.5]
+
+
+def _near(last_seen: list[int], day: int, rnd: random.Random) -> int:
+    """A customer whose last order was close to the given day."""
+    lo, hi = 0, len(last_seen) - 1
+    # first orders are added in time order, so first-order days are sorted; the
+    # list of last orders is close enough to sorted for a nearby pick
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if last_seen[mid] < day:
+            lo = mid + 1
+        else:
+            hi = mid
+    return max(0, min(len(last_seen) - 1, lo + int(rnd.gauss(0, 40))))
+
 
 def season(d: date) -> float:
     """Demand on a day compared with an ordinary day."""
@@ -170,7 +188,7 @@ def make(out: Path) -> dict:
                                  int(sessions / ctr * rnd.uniform(0.9, 1.1))])
                 for _ in range(orders):
                     order_id += 1
-                    hour = rnd.choices(range(24), HOURS)[0]
+                    hour = rnd.choices(range(24), WEEKEND_HOURS if d.weekday() >= 5 else HOURS)[0]
                     is_new = rnd.random() < p.new_share or not customers
                     if is_new:
                         cid = 50000 + len(customers)
@@ -182,10 +200,12 @@ def make(out: Path) -> dict:
                         # returning buyers lean to people who bought recently
                         idx = -1
                         for _try in range(12):
-                            k = int(len(customers) * (1 - rnd.random() ** 0.8))
-                            k = min(k, len(customers) - 1)
+                            # how long since their last order: most come back within
+                            # a few months, a long tail much later
+                            back = int(rnd.expovariate(1 / 95))
+                            k = _near(last_seen, day_no - back, rnd)
                             stay = LOYALTY[customers[k][2]]
-                            if day_no - last_seen[k] < 420 and rnd.random() < stay:
+                            if rnd.random() < stay:
                                 idx = k
                                 break
                         if idx < 0:
