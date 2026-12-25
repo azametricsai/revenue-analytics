@@ -70,6 +70,10 @@ Two years of days (Jan 2025 to Nov 2026), six channels (Paid Search, Paid Social
 
 `src/revenue_analytics/build.py` turns the CSV files into `docs/data.json`, the one file the page reads. Most numbers are kept per day (or month) and channel so the page can add them up for any filter; cohorts and the weekday grid are worked out over the whole period.
 
+## Power BI and Excel
+
+[`docs/POWER_BI_EXCEL.md`](docs/POWER_BI_EXCEL.md) rebuilds the same numbers in Power BI or Excel: loading the four CSV files, a date and a channel table, every dashboard measure written in DAX (including return on ad spend that only counts paid channels, and the change against the previous period), and the totals your copy should show on the sample data.
+
 ## Tests
 
 The tests check that the sample is the same on every run, the funnel never grows from one step to the next, the funnel's orders match the order rows, each order's revenue equals its lines minus discount, the page's daily totals add up to the orders file, spend only appears on paid channels, cohorts stop at the last month, and the committed `docs/data.json` matches a fresh build.
