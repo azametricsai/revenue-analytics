@@ -95,7 +95,7 @@
       textStyle: { fontFamily: css("--font") || "system-ui", color: muted },
       animationDuration: 500, animationDurationUpdate: 400,
       tooltip: {
-        backgroundColor: card, borderColor: line, borderWidth: 1, padding: [8, 12],
+        confine: true, backgroundColor: card, borderColor: line, borderWidth: 1, padding: [8, 12],
         textStyle: { color: text, fontSize: 12 }, extraCssText: "border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.35);",
       },
       grid: { left: 8, right: 12, top: 18, bottom: 8, containLabel: true },
@@ -410,6 +410,9 @@
       var peak = rev.indexOf(Math.max.apply(null, rev));
       var fc = i1 === D.days.length - 1 && chosen().length ? forecast() : null, pad = function (a) { return fc ? a.concat(new Array(fc.days.length).fill(null)) : a; };
       var lead = fc ? new Array(len - 1).fill(null).concat([rev[len - 1]]) : null, axisDays = fc ? days.concat(fc.days) : days;
+      // The comparison period drawn as its own 7-day average, lined up day by day with the chosen dates.
+      var cr = compareRange(), crRev = cr ? series("revenue", cr.p0, cr.p1) : null;
+      var crAvg = crRev ? crRev.map(function (_, i) { var s = 0, n = 0; for (var j = Math.max(0, i - 6); j <= i; j++) { s += crRev[j]; n++; } return s / n; }) : null;
       opt = {
         tooltip: Object.assign({}, b.tooltip, { trigger: "axis", axisPointer: { type: "line", lineStyle: { color: css("--faint") } },
           formatter: function (p) {
@@ -426,6 +429,7 @@
             var vs = wk ? '<span style="color:' + (v >= wk ? css("--good") : css("--bad")) + '">' + (v >= wk ? "▲ " : "▼ ") + pct(Math.abs(v / wk - 1), 0) + '</span> vs a week before' : "";
             return '<div style="min-width:200px"><b>' + new Date(days[p[0].dataIndex] + "T12:00:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }) + '</b><br>' +
               p.map(function (s) { return s.marker + s.seriesName + ': <b>' + money(s.value, false) + '</b>'; }).join("<br>") +
+              (crRev ? '<br><span style="opacity:.75">' + cr.short + ' (' + shortDay(D.days[cr.p0 + p[0].dataIndex]) + '): ' + money(crRev[p[0].dataIndex], false) + '</span>' : "") +
               '<br><span style="opacity:.75">' + num(ord) + ' orders · top channel ' + top + '</span>' + (vs ? '<br>' + vs : "") +
               '<br><span style="opacity:.6;font-size:11px">Click for this day\'s details</span></div>';
           } }),
@@ -446,9 +450,13 @@
           { name: "Forecast", type: "line", data: lead.concat(fc.mid), symbol: "none", smooth: 0.3, lineStyle: { width: 2, type: [5, 4], color: c }, itemStyle: { color: c },
             markLine: { silent: true, symbol: "none", label: { formatter: "Forecast →", color: css("--muted"), fontSize: 11, position: "end", distance: 4 },
               lineStyle: { color: css("--faint"), type: "solid", width: 1 }, data: [{ xAxis: len - 1 }] } },
+        ] : []).concat(crAvg ? [
+          { name: "7-day average, " + cr.short.toLowerCase(), type: "line", data: pad(crAvg), symbol: "none", smooth: 0.3, z: 1,
+            itemStyle: { color: css("--muted") }, lineStyle: { width: 1.5, type: [2, 3], color: css("--muted"), opacity: 0.9 }, tooltip: { show: false } },
         ] : []),
       };
-      $("trend-hint").textContent = "Daily revenue with its 7-day average · click a day for details" + (fc ? " · dashed: next 30 days, shaded: 80% band" : "");
+      $("trend-hint").textContent = "Daily revenue with its 7-day average · click a day for details" + (fc ? " · dashed: next 30 days, shaded: 80% band" : "") +
+        (crAvg ? " · dotted grey: " + cr.short.toLowerCase() : "");
     } else {
       // by channel: weekly stacked areas so the shape stays readable
       var weeks = [], labels = [];
