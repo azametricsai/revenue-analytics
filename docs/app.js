@@ -2,7 +2,7 @@
 (function () {
   "use strict";
 
-  var D, charts = {}, state = { i0: 0, i1: 0, on: {}, mode: "total" };
+  var D, charts = {}, state = { i0: 0, i1: 0, on: {}, mode: "total", cmp: "prev" };
   var SLOTS = ["--s1", "--s2", "--s3", "--s4", "--s5", "--s6"];
   var WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   var $ = function (id) { return document.getElementById(id); };
@@ -65,6 +65,16 @@
     });
     return out;
   }
+  // The period the numbers are compared with: the same number of days just before, or the same
+  // days 52 weeks earlier (364 days, so Mondays line up with Mondays). Null when the data doesn't reach back.
+  var YEAR = 364;
+  function compareRange() {
+    var len = state.i1 - state.i0 + 1;
+    var r = state.cmp === "year"
+      ? { p0: state.i0 - YEAR, p1: state.i1 - YEAR, name: "the same days a year before", short: "A year before" }
+      : { p0: state.i0 - len, p1: state.i0 - 1, name: "the previous " + len + " days", short: "Previous " + len + " days" };
+    return r.p0 >= 0 ? r : null;
+  }
   function paidChosen() { return chosen().filter(function (c) { return D.paid.indexOf(c) >= 0; }); }
 
   function metrics(i0, i1) {
@@ -118,11 +128,11 @@
     }).join("") + '</ul>';
   }
   function kpis() {
-    var i0 = state.i0, i1 = state.i1, len = i1 - i0 + 1, p1 = i0 - 1, p0 = i0 - len;
-    var cur = metrics(i0, i1), prev = p0 >= 0 ? metrics(p0, p1) : null;
+    var i0 = state.i0, i1 = state.i1, len = i1 - i0 + 1, cr = compareRange();
+    var cur = metrics(i0, i1), prev = cr ? metrics(cr.p0, cr.p1) : null;
     var paid = paidChosen();
     var rev = series("revenue", i0, i1), best = rev.indexOf(Math.max.apply(null, rev));
-    var prevTxt = function (v) { return prev ? "Previous " + len + " days: " + v : "No earlier period to compare"; };
+    var prevTxt = function (v) { return prev ? cr.short + ": " + v : "No earlier data to compare with"; };
     var tiles = [
       { key: "revenue", label: "Revenue", v: money(cur.revenue), sub: "Avg order " + money(cur.aov), spark: "revenue", c: "--s1",
         back: function () { return '<div class="label">Revenue by channel</div>' + backList(byChannel(function (c) { return sumRange(c, "revenue", i0, i1); }), money, 3) +
@@ -168,7 +178,7 @@
         var ch = a / b - 1, good = t.invert ? ch < 0 : ch > 0;
         d.textContent = (ch >= 0 ? "▲ " : "▼ ") + Math.abs(ch * 100).toFixed(1) + "%";
         d.className = "delta " + (Math.abs(ch) < 0.005 ? "flat" : good ? "up" : "down");
-        d.title = "Compared with the " + len + " days before";
+        d.title = "Compared with " + cr.name;
       }
       sparkline("sp-" + t.key, t.spark, css(t.c));
     });
@@ -176,14 +186,15 @@
 
   // ---------- smart insights (rules over the numbers on the page) ----------
   function insights() {
-    var i0 = state.i0, i1 = state.i1, len = i1 - i0 + 1, p0 = i0 - len, p1 = i0 - 1, has = p0 >= 0, out = [];
+    var i0 = state.i0, i1 = state.i1, len = i1 - i0 + 1, cr = compareRange(), has = !!cr, out = [];
+    var p0 = has ? cr.p0 : 0, p1 = has ? cr.p1 : 0;
     var cur = metrics(i0, i1);
     if (has) {
       var prev = metrics(p0, p1), ch = cur.revenue / prev.revenue - 1;
       var drivers = byChannel(function (c) { return sumRange(c, "revenue", i0, i1) - sumRange(c, "revenue", p0, p1); });
       var top = Math.abs(drivers[0].v) >= Math.abs(drivers[drivers.length - 1].v) ? drivers[0] : drivers[drivers.length - 1];
       out.push({ t: ch >= 0 ? "good" : "bad", tag: ch >= 0 ? "Growing" : "Slowing",
-        p: 'Revenue is <b>' + (ch >= 0 ? "up " : "down ") + pct(Math.abs(ch)) + '</b> on the previous ' + len + ' days. <b>' + top.ch + '</b> moved it most (' + (top.v >= 0 ? "+" : "−") + money(Math.abs(top.v)) + ').',
+        p: 'Revenue is <b>' + (ch >= 0 ? "up " : "down ") + pct(Math.abs(ch)) + '</b> on ' + cr.name + '. <b>' + top.ch + '</b> moved it most (' + (top.v >= 0 ? "+" : "−") + money(Math.abs(top.v)) + ').',
         go: function () { openChannel(top.ch); } });
     } else {
       var sh = byChannel(function (c) { return sumRange(c, "revenue", i0, i1); });
@@ -205,7 +216,7 @@
     var rates = st.map(function (s) { var a = total(s[0], i0, i1); return a ? total(s[1], i0, i1) / a : 1; });
     var wi = rates.indexOf(Math.min.apply(null, rates));
     var fp = "";
-    if (has) { var a2 = total(st[wi][0], p0, p1), pv = a2 ? total(st[wi][1], p0, p1) / a2 : null; if (pv) fp = ' (' + (rates[wi] >= pv ? "better" : "worse") + ' than ' + pct(pv, 1) + ' before)'; }
+    if (has) { var a2 = total(st[wi][0], p0, p1), pv = a2 ? total(st[wi][1], p0, p1) / a2 : null; if (pv) fp = ' (' + (rates[wi] >= pv ? "better" : "worse") + ' than ' + pct(pv, 1) + (state.cmp === "year" ? ' a year before)' : ' before)'); }
     out.push({ t: "bad", tag: "Biggest leak", p: 'Only <b>' + pct(rates[wi], 1) + '</b> move on to <b>' + st[wi][2] + '</b>' + fp + '. Fixing this step lifts every channel.',
       go: function () { scrollToCard("funnel"); } });
     var ms = monthSpan(), cur3 = gridSum(D.products, ms[0], ms[1]);
@@ -738,6 +749,7 @@
       var b = e.target.closest("button"); if (!b) return; state.mode = b.dataset.mode;
       this.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); }); trend();
     });
+    $("cmp").addEventListener("change", function () { state.cmp = this.value; draw(); });
     $("csv").addEventListener("click", downloadCsv);
     $("theme").addEventListener("click", function () {
       var t = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
