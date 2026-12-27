@@ -316,7 +316,7 @@
       actions: [] });
   }
   function openRegion(r) {
-    var ms = monthSpan(), rev = 0, col = D.region_country[r] === "Canada" ? css("--s5") : css("--s1");
+    var ms = monthSpan(), rev = 0, col = D.region_country[r] === "Canada" ? css("--geo-ca") : css("--geo-us");
     var monthly = D.months.map(function (_, m) { var v = 0; chosen().forEach(function (c) { v += D.regions[r][c][m]; }); return v; });
     var chans = chosen().map(function (c) { var v = 0; for (var m = ms[0]; m <= ms[1]; m++) v += D.regions[r][c][m]; return { ch: c, v: v }; }).sort(function (a, z) { return z.v - a.v; });
     chans.forEach(function (x) { rev += x.v; });
@@ -642,7 +642,7 @@
     var b = base(), ms = monthSpan(), rev = gridSum(D.regions, ms[0], ms[1]);
     var rows = Object.keys(rev).map(function (k) { return { r: k, v: rev[k], c: D.region_country[k] }; }).sort(function (a, z) { return z.v - a.v; });
     var t = rows.reduce(function (s, r) { return s + r.v; }, 0), ca = rows.filter(function (r) { return r.c === "Canada"; }).reduce(function (s, r) { return s + r.v; }, 0);
-    var cc = { Canada: css("--s5"), USA: css("--s1") };
+    var cc = { Canada: css("--geo-ca"), USA: css("--geo-us") };
     chart("c-region").setOption({
       textStyle: b.textStyle,
       title: { text: "Canada " + pct(t ? ca / t : null, 0) + "  ·  USA " + pct(t ? 1 - ca / t : null, 0), right: 0, top: 0, textStyle: { color: css("--muted"), fontSize: 12, fontWeight: 500 } },

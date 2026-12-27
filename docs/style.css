@@ -19,6 +19,8 @@
   --good: #2bc48a;
   --bad: #ff6b6b;
   --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23;
+  /* countries are not channels: two neutral shades so they never read as Direct or Paid Search */
+  --geo-ca: #b9c6dc; --geo-us: #6d7f9f;
   --heat-0: #13203a; --heat-1: #0f4a96; --heat-2: #1b64be; --heat-3: #338ced; --heat-4: #84b9f3;
   --shadow: 0 1px 0 #ffffff08 inset, 0 10px 30px #00000040;
   --label-shadow: #0009;
@@ -40,6 +42,7 @@
   --good: #0c8a55;
   --bad: #c93636;
   --s1: #257de0; --s2: #d95f1f; --s3: #008f72; --s4: #b07a00; --s5: #d2457f; --s6: #008a17;
+  --geo-ca: #34445f; --geo-us: #8d9ab0;
   --heat-0: #eef3fb; --heat-1: #b6d5f8; --heat-2: #6aabf1; --heat-3: #2370cd; --heat-4: #0e3d7e;
   --shadow: 0 1px 2px #0f172a0d, 0 8px 24px #0f172a0f;
   --label-shadow: #fff8;
