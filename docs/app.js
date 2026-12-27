@@ -144,7 +144,7 @@
       { key: "conv", label: "Conversion rate", v: pct(cur.conv, 2), sub: num(cur.sessions) + " sessions", spark: "conv", c: "--s6",
         back: function () { return '<div class="label">Orders per session</div>' + backList(byChannel(function (c) { var s = sumRange(c, "sessions", i0, i1); return s ? sumRange(c, "orders", i0, i1) / s : 0; }), function (v) { return pct(v, 2); }) +
           '<div class="foot-note">' + prevTxt(prev ? pct(prev.conv, 2) : "") + '</div>'; } },
-      { key: "spend", label: "Ad spend", v: money(cur.spend), sub: paid.length ? paid.join(" + ") : "No paid channel selected", spark: "spend", c: "--s2", invert: true,
+      { key: "spend", label: "Ad spend", v: money(cur.spend), sub: paid.length === 2 ? "Search + Social ads" : paid.length ? paid[0] + " only" : "No paid channel selected", spark: "spend", c: "--s2", invert: true,
         back: function () { if (!paid.length) return '<div class="label">Ad spend</div><p class="hint" style="margin-top:8px">Select Paid Search or Paid Social to see spend.</p>';
           return '<div class="label">Spend &amp; per click</div>' + backList(byChannel(function (c) { return sumRange(c, "spend", i0, i1); }, paid), money) +
             '<ul class="bk">' + paid.map(function (c) { var cl = sumRange(c, "sessions", i0, i1); return '<li><span>' + c + ' per click</span><b>' + money(cl ? sumRange(c, "spend", i0, i1) / cl : null, false) + '</b></li>'; }).join("") + '</ul>'; } },

@@ -6,7 +6,7 @@
 
 Revenue and marketing analytics for an online store, on one page: where sales come from, what each ad dollar brings back, where shoppers drop off, and which customers come back.
 
-![Revenue Analytics dashboard, dark theme](docs/screenshot.png)
+![Revenue Analytics dashboard, dark theme: KPI tiles, smart insights, revenue trend with the 30-day forecast band and the previous period dotted](docs/screenshot.png)
 
 Built on a made-up store, **Northlake Home Co. (sample data)**. Nothing here comes from a real business; `scripts/make_sample.py` writes every file, the same way each time.
 
