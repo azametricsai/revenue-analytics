@@ -176,6 +176,7 @@ tr:last-child td { border-bottom: 0; }
   .grid { gap: 10px; }
   .card { padding: 14px 12px; }
   .chart { height: 250px; } .chart.tall { height: 300px; } .chart.xtall { height: 460px; }
+  #c-region { height: 480px; }
   .fstep { grid-template-columns: 86px 1fr 52px; gap: 8px; }
   .fstep .rate span { display: none; }
   .controls { width: 100%; }

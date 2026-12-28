@@ -643,15 +643,27 @@
     var rows = Object.keys(rev).map(function (k) { return { r: k, v: rev[k], c: D.region_country[k] }; }).sort(function (a, z) { return z.v - a.v; });
     var t = rows.reduce(function (s, r) { return s + r.v; }, 0), ca = rows.filter(function (r) { return r.c === "Canada"; }).reduce(function (s, r) { return s + r.v; }, 0);
     var cc = { Canada: css("--geo-ca"), USA: css("--geo-us") };
+    var phone = window.innerWidth <= 640, title = "Canada " + pct(t ? ca / t : null, 0) + "  ·  USA " + pct(t ? 1 - ca / t : null, 0);
+    var names = rows.map(function (r) { return r.r; });
+    var bars = rows.map(function (r) {
+      var c = cc[r.c], g = phone ? [1, 0, 0, 0] : [0, 0, 0, 1];
+      return { value: r.v, itemStyle: { color: new echarts.graphic.LinearGradient(g[0], g[1], g[2], g[3], [{ offset: 0, color: c }, { offset: 1, color: glow(c, 0.35) }]), borderRadius: phone ? [0, 4, 4, 0] : [4, 4, 0, 0] } };
+    });
+    var valAxis = axis({ type: "value", axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: function (v) { return money(v); } }) });
+    // phones: one row per region, largest at the top, so names stay level and readable
+    var catAxis = phone
+      ? axis({ type: "category", inverse: true, data: names, axisTick: { show: false }, axisLabel: { color: css("--muted"), fontSize: 11, interval: 0, width: 92, overflow: "truncate" } })
+      : axis({ type: "category", data: names, axisLabel: { color: css("--muted"), fontSize: 11, interval: 0, rotate: window.innerWidth < 1300 ? 40 : 0, hideOverlap: false, formatter: function (v) { return v === "British Columbia" && window.innerWidth >= 1300 ? "British Col." : v; } } });
+    if (phone) { valAxis.splitNumber = 4; valAxis.axisLabel = { show: false }; } // each bar carries its own figure
     chart("c-region").setOption({
       textStyle: b.textStyle,
-      title: { text: "Canada " + pct(t ? ca / t : null, 0) + "  ·  USA " + pct(t ? 1 - ca / t : null, 0), right: 0, top: 0, textStyle: { color: css("--muted"), fontSize: 12, fontWeight: 500 } },
+      title: { text: title, right: 0, top: phone ? 22 : 0, textStyle: { color: css("--muted"), fontSize: 12, fontWeight: 500 } },
       tooltip: Object.assign({}, b.tooltip, { trigger: "item", formatter: function (p) { var r = rows[p.dataIndex]; return '<b>' + r.r + '</b>, ' + r.c + '<br>' + money(r.v, false) + ' · ' + pct(r.v / t) + ' of revenue'; } }),
-      grid: Object.assign({}, b.grid, { top: 30, bottom: 4 }),
-      xAxis: axis({ type: "category", data: rows.map(function (r) { return r.r; }), axisLabel: { color: css("--muted"), fontSize: 11, interval: 0, rotate: window.innerWidth < 1300 ? 40 : 0, hideOverlap: false, formatter: function (v) { return v === "British Columbia" && window.innerWidth >= 1300 ? "British Col." : v; } } }),
-      yAxis: axis({ type: "value", axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: function (v) { return money(v); } }) }),
-      series: [{ type: "bar", barMaxWidth: 36, data: rows.map(function (r) { var c = cc[r.c]; return { value: r.v, itemStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: c }, { offset: 1, color: glow(c, 0.35) }]), borderRadius: [4, 4, 0, 0] } }; }),
-        label: { show: window.innerWidth > 900, position: "top", color: css("--muted"), fontSize: 10, formatter: function (p) { return money(p.value); } } },
+      grid: Object.assign({}, b.grid, phone ? { top: 50, bottom: 4, right: 52 } : { top: 30, bottom: 4 }),
+      xAxis: phone ? valAxis : catAxis,
+      yAxis: phone ? catAxis : valAxis,
+      series: [{ type: "bar", barMaxWidth: phone ? 18 : 36, data: bars,
+        label: { show: phone || window.innerWidth > 900, position: phone ? "right" : "top", color: css("--muted"), fontSize: 10, formatter: function (p) { return money(p.value); } } },
         { type: "bar", name: "Canada", data: [], itemStyle: { color: cc.Canada } }, { type: "bar", name: "USA", data: [], itemStyle: { color: cc.USA } }],
       legend: { top: 0, left: 0, icon: "roundRect", itemWidth: 10, itemHeight: 10, data: ["Canada", "USA"], textStyle: { color: css("--muted"), fontSize: 11 } },
     }, true);
@@ -777,7 +789,7 @@
     $("products").addEventListener("keydown", function (e) { var r = e.target.closest("tr[data-p]"); if (r && e.key === "Enter") openProduct(r.dataset.p); });
     $("scrim").addEventListener("click", closeDrawer); $("dr-close").addEventListener("click", closeDrawer);
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeDrawer(); });
-    var t; window.addEventListener("resize", function () { clearTimeout(t); t = setTimeout(function () { Object.keys(charts).forEach(function (k) { charts[k].resize(); }); }, 120); });
+    var t, wasPhone = window.innerWidth <= 640; window.addEventListener("resize", function () { clearTimeout(t); t = setTimeout(function () { var ph = window.innerWidth <= 640; if (ph !== wasPhone) { wasPhone = ph; regions(); } Object.keys(charts).forEach(function (k) { charts[k].resize(); }); }, 120); });
     draw();
   }
 
