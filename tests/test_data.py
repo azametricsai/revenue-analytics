@@ -82,3 +82,21 @@ def test_heat_grid_counts_every_order(report):
 def test_committed_dashboard_file_is_current(report):
     shipped = json.loads((ROOT / "docs" / "data.json").read_text())
     assert shipped == json.loads(json.dumps(report, separators=(",", ":")))
+
+
+def test_forecast_matches_the_page_and_holds_up():
+    import re
+    from revenue_analytics import forecast as fc
+
+    js = (ROOT / "docs" / "app.js").read_text()
+    m = re.search(r"var AHEAD = (\d+), BACK = (\d+), RECENT = (\d+);", js)
+    assert m, "forecast constants not found in docs/app.js"
+    assert tuple(map(int, m.groups())) == (fc.AHEAD, fc.BACK, fc.RECENT)
+
+    report = json.loads((ROOT / "docs" / "data.json").read_text())
+    rows = fc.backtest(report)
+    assert len(rows) >= 6
+    for r in rows:
+        assert abs(r["total_error_pct"]) < 10, r
+    inside = sum(r["days_in_band"] for r in rows)
+    assert inside / (fc.AHEAD * len(rows)) > 0.6

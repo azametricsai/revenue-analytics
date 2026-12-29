@@ -44,6 +44,28 @@ The 30-day forecast is deliberately simple, so anyone can check it by hand:
    with what actually happened. The band runs from the 10th to the 90th percentile of actual ÷ forecast,
    so about 80% of those past days fell inside it.
 
+**How well it holds up.** `python -m revenue_analytics.forecast` reruns the forecast as if it had been made
+at the end of each month from March to October 2026 (the months with a full year behind them and 30 days after),
+then compares with what happened:
+
+| Made on | Growth | Forecast, next 30 days | Actual | 30-day total off by | Average daily error | Days in band |
+|---|---|---|---|---|---|---|
+| Mar 31, 2026 | 1.25 | $448,642 | $441,958 | +1.5% | 8.2% | 19 / 30 |
+| Apr 30 | 1.24 | $427,008 | $420,264 | +1.6% | 9.9% | 21 / 30 |
+| May 31 | 1.23 | $410,197 | $420,025 | −2.3% | 11.0% | 18 / 30 |
+| Jun 30 | 1.25 | $427,242 | $428,285 | −0.2% | 9.1% | 26 / 30 |
+| Jul 31 | 1.26 | $446,410 | $429,664 | +3.9% | 10.5% | 25 / 30 |
+| Aug 31 | 1.24 | $445,504 | $460,561 | −3.3% | 7.8% | 21 / 30 |
+| Sep 30 | 1.25 | $477,803 | $481,513 | −0.8% | 7.6% | 22 / 30 |
+| Oct 31 | 1.26 | $678,968 | $695,695 | −2.4% | 12.2% | 19 / 30 |
+
+The 30-day total was within 4% every time; single days are noisier (about 8–12% off on average).
+The band caught **171 of 240 days (71%)**, not the 80% it is drawn for: it is fitted on only 30 days,
+so it comes out a little narrow. Read it as a rough range, not a promise. A test reruns this backtest
+and fails if any 30-day total is more than 10% off or the band catches fewer than 60% of days.
+The Python copy (`src/revenue_analytics/forecast.py`) and the page use the same steps; the test also checks
+they use the same settings.
+
 Because it uses last year, it knows about Black Friday, December and the January dip without any extra rules.
 It follows the channel filter. It doesn't know about anything new, such as a sale that didn't happen last year,
 and it needs at least 15 months of history. The tooltip on each future day shows the forecast, the band and
