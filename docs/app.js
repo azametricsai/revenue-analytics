@@ -513,7 +513,7 @@
       var w = v[0] ? Math.max(4, v[i] / v[0] * 100) : 0;
       var rate = i === 0 ? "" : '<strong>' + pct(v[i - 1] ? v[i] / v[i - 1] : null, 1) + '</strong><span>of step before</span>';
       return '<div class="fstep"><span class="name">' + s[0] + '</span><div class="bar" title="' + num(v[i]) + '"><div class="fill" style="width:' + w.toFixed(1) +
-        '%"></div><b>' + v[i].toLocaleString("en-US") + '</b></div><span class="rate">' + rate + '</span></div>';
+        '%"></div><b' + (w < 34 ? ' class="out" style="left:calc(' + w.toFixed(1) + '% + 8px)"' : '') + '>' + v[i].toLocaleString("en-US") + '</b></div><span class="rate">' + rate + '</span></div>';
     }).join("");
     var worst = 1, at = 1;
     for (var i = 1; i < v.length; i++) { var r = v[i - 1] ? v[i] / v[i - 1] : 1; if (r < worst) { worst = r; at = i; } }
