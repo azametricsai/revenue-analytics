@@ -71,6 +71,23 @@ It follows the channel filter. It doesn't know about anything new, such as a sal
 and it needs at least 15 months of history. The tooltip on each future day shows the forecast, the band and
 the growth factor used.
 
+## What the sample shows
+
+Over the whole sample (Jan 2025 to Nov 2026) unless a period is named. These are the same numbers the page
+shows with "All" picked; they describe made-up data, so read them as what the dashboard can tell a store owner.
+
+- **Growth:** Jan–Nov 2026 revenue $5.20M, up 25.0% on Jan–Nov 2025 ($4.16M). November 2026 alone was
+  $695,695, up 31.4% on November 2025; the best day was Black Friday, Nov 27, 2026, at $50,195.
+- **Where it comes from:** Paid Search brings 26% of revenue, Email 20%, Organic Search 20%, Direct 19%,
+  Paid Social 14% and Referral 2%.
+- **Ads:** Paid Search returns $5.91 per ad dollar against $3.99 for Paid Social. A new customer costs $27.89 from
+  search and $38.58 from social, and spends $201.46 against $179.49 in their first 180 days, so search wins on
+  both ends.
+- **Funnel:** 58% of sessions look at a product but only 16% of those add one to the cart, by far the biggest drop;
+  after that, 55% of carts reach checkout and 62% of checkouts become an order. 3.12% of sessions end in an order.
+- **Coming back:** half of the customers who first came from Email (52.7%) order again within 180 days, against
+  23.7% of those from Paid Social.
+
 ## Run it
 
 ```
