@@ -262,16 +262,29 @@
     lastFocus = document.activeElement;
     var dr = $("drawer"), sc = $("scrim");
     sc.hidden = false; requestAnimationFrame(function () { sc.classList.add("on"); dr.classList.add("open"); });
-    dr.setAttribute("aria-hidden", "false"); dr.scrollTop = 0;
+    dr.setAttribute("aria-hidden", "false"); dr.setAttribute("aria-modal", "true"); dr.scrollTop = 0;
+    // the page behind the drawer can't be tabbed into or read out while it is open
+    behind().forEach(function (el) { el.inert = true; });
     setTimeout(function () {
       chart("dr-c1").setOption(o.c1(), true); chart("dr-c2").setOption(o.c2(), true);
       chart("dr-c1").resize(); chart("dr-c2").resize(); $("dr-close").focus();
     }, 60);
   }
+  function behind() { return Array.prototype.slice.call(document.querySelectorAll("body > header.top, #main, body > footer.foot, .skip")); }
+  // Tab and Shift+Tab go round the drawer's own buttons and links
+  function trapTab(e) {
+    if (e.key !== "Tab" || !$("drawer").classList.contains("open")) return;
+    var f = Array.prototype.filter.call($("drawer").querySelectorAll("button, a[href], [tabindex]:not([tabindex='-1'])"), function (el) { return !el.disabled && el.offsetParent !== null; });
+    if (!f.length) return;
+    var first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && (document.activeElement === first || !$("drawer").contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (document.activeElement === last || !$("drawer").contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+  }
   function closeDrawer() {
     var dr = $("drawer"), sc = $("scrim");
     if (!dr.classList.contains("open")) return;
-    dr.classList.remove("open"); sc.classList.remove("on"); dr.setAttribute("aria-hidden", "true");
+    dr.classList.remove("open"); sc.classList.remove("on"); dr.setAttribute("aria-hidden", "true"); dr.removeAttribute("aria-modal");
+    behind().forEach(function (el) { el.inert = false; });
     setTimeout(function () { sc.hidden = true; }, 260);
     if (lastFocus && lastFocus.focus) lastFocus.focus();
   }
@@ -796,7 +809,7 @@
     $("products").addEventListener("click", function (e) { var r = e.target.closest("tr[data-p]"); if (r) openProduct(r.dataset.p); });
     $("products").addEventListener("keydown", function (e) { var r = e.target.closest("tr[data-p]"); if (r && e.key === "Enter") openProduct(r.dataset.p); });
     $("scrim").addEventListener("click", closeDrawer); $("dr-close").addEventListener("click", closeDrawer);
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeDrawer(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeDrawer(); trapTab(e); });
     var t, wasPhone = window.innerWidth <= 640; window.addEventListener("resize", function () { clearTimeout(t); t = setTimeout(function () { var ph = window.innerWidth <= 640; if (ph !== wasPhone) { wasPhone = ph; regions(); } Object.keys(charts).forEach(function (k) { charts[k].resize(); }); }, 120); });
     draw();
   }

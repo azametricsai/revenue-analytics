@@ -18,7 +18,8 @@
   regions.
 - Date presets, custom dates and channel chips; everything follows them.
 - Insights strip: five plain-English findings written from the numbers on screen, each with a "Show me" link.
-- Drill-through side panel for a channel, product, region or day.
+- Drill-through side panel for a channel, product, region or day. It works from the keyboard: Enter on a product
+  row opens it, Tab stays inside it, Esc closes it and puts you back where you were.
 - Compare with the previous period or the same days a year before (weekdays lined up), with a dotted comparison
   line on the revenue trend.
 - 30-day revenue forecast with an 80% band on the trend; method in the README, checked by a backtest in Python
