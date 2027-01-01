@@ -15,6 +15,14 @@
     if (short !== false && a >= 1e4) return "$" + (v / 1e3).toFixed(a >= 1e5 ? 0 : 1) + "K";
     return "$" + v.toLocaleString("en-US", { maximumFractionDigits: a < 100 ? 2 : 0, minimumFractionDigits: a < 100 ? 2 : 0 });
   }
+  // Axis ticks: one style down the whole axis ($0, $5K, $10K, $1.5M), not "$8,000" next to "$14.0K".
+  function axisMoney(v) {
+    var a = Math.abs(v);
+    if (!a) return "$0";
+    if (a >= 1e6) return "$" + +(v / 1e6).toFixed(2) + "M";
+    if (a >= 1e3) return "$" + +(v / 1e3).toFixed(1) + "K";
+    return "$" + v.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  }
   function num(v) {
     if (v == null || !isFinite(v)) return "–";
     if (Math.abs(v) >= 1e6) return (v / 1e6).toFixed(2) + "M";
@@ -273,7 +281,7 @@
       tooltip: Object.assign({}, b.tooltip, { trigger: "axis", formatter: function (p) { return '<b>' + p[0].axisValue + '</b><br>' + p.map(function (s) { return s.marker + s.seriesName + ': <b>' + fmt(s.value) + '</b>'; }).join("<br>"); } }),
       grid: Object.assign({}, b.grid, { top: 12 }),
       xAxis: axis({ type: "category", data: labels, boundaryGap: false, splitLine: { show: false }, axisLabel: Object.assign({}, b.axis.axisLabel, { hideOverlap: true }) }),
-      yAxis: axis({ type: "value", axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: fmt }) }),
+      yAxis: axis({ type: "value", axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: axisMoney }) }),
       series: [{ name: values.name || "Revenue", type: "line", data: values, smooth: 0.3, symbol: "none", lineStyle: { width: 2.5, color: col },
         areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: glow(col, 0.4) }, { offset: 1, color: glow(col, 0.02) }]) },
         markArea: mark ? { silent: true, itemStyle: { color: glow(css("--accent"), 0.08) }, data: [[{ xAxis: mark[0] }, { xAxis: mark[1] }]] } : undefined }] };
@@ -335,7 +343,7 @@
     var b = base();
     drawer({ kicker: new Date(D.days[i] + "T12:00:00").toLocaleDateString("en-US", { weekday: "long" }), title: dateLabel(D.days[i]), sub: "One day, selected channels", stats: [["Revenue", money(rev)], ["Orders", num(o)], ["Conversion", pct(s ? o / s : null, 2)]],
       c1t: "The days around it", c1: function () { return { textStyle: b.textStyle, tooltip: Object.assign({}, b.tooltip, { trigger: "axis", formatter: function (p) { return '<b>' + p[0].axisValue + '</b><br>' + money(typeof p[0].value === "number" ? p[0].value : p[0].data.value, false); } }), grid: Object.assign({}, b.grid, { top: 12 }),
-        xAxis: axis({ type: "category", data: labels, axisLabel: Object.assign({}, b.axis.axisLabel, { hideOverlap: true }) }), yAxis: axis({ type: "value", axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: function (v) { return money(v); } }) }),
+        xAxis: axis({ type: "category", data: labels, axisLabel: Object.assign({}, b.axis.axisLabel, { hideOverlap: true }) }), yAxis: axis({ type: "value", axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: axisMoney }) }),
         series: [{ type: "bar", data: around, barWidth: "60%", itemStyle: { color: glow(css("--s1"), 0.6), borderRadius: [3, 3, 0, 0] } }] }; },
       c2t: "Revenue by channel that day", c2: function () { return barOpt(rows.map(function (r) { return r.ch; }), rows.map(function (r) { return r.v; }), rows.map(function (r) { return color(r.ch); }), function (v) { return money(v); }); },
       actions: [] });
@@ -435,7 +443,7 @@
           } }),
         grid: b.grid,
         xAxis: axis({ type: "category", data: axisDays, boundaryGap: false, axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: function (v) { return axisDays.length <= 130 ? shortDay(v) : monthLabel(v.slice(0, 7)); }, hideOverlap: true }), splitLine: { show: false } }),
-        yAxis: axis({ type: "value", axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: function (v) { return money(v); } }) }),
+        yAxis: axis({ type: "value", axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: axisMoney }) }),
         series: [
           { name: "Daily revenue", type: "line", data: pad(rev), symbol: "none", itemStyle: { color: c }, lineStyle: { width: 1, color: glow(c, 0.55) },
             areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: glow(c, 0.45) }, { offset: 1, color: glow(c, 0.02) }]) },
@@ -476,7 +484,7 @@
         legend: { top: 0, right: 0, icon: "circle", itemWidth: 8, itemHeight: 8, textStyle: { color: css("--muted"), fontSize: 11 } },
         grid: Object.assign({}, b.grid, { top: 34 }),
         xAxis: axis({ type: "category", data: labels, boundaryGap: false, axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: function (v) { return monthLabel(v.slice(0, 7)); }, hideOverlap: true }), splitLine: { show: false } }),
-        yAxis: axis({ type: "value", axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: function (v) { return money(v); } }) }),
+        yAxis: axis({ type: "value", axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: axisMoney }) }),
         series: ser,
       };
       $("trend-hint").textContent = "Weekly revenue, stacked by channel";
@@ -538,7 +546,7 @@
       legend: { top: 0, right: 0, icon: "roundRect", itemWidth: 10, itemHeight: 10, textStyle: { color: css("--muted"), fontSize: 11 } },
       grid: Object.assign({}, b.grid, { top: 30 }),
       xAxis: axis({ type: "category", data: cats, axisLabel: { color: css("--text"), fontSize: 12 } }),
-      yAxis: axis({ type: "value", axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: function (v) { return money(v); } }) }),
+      yAxis: axis({ type: "value", axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: axisMoney }) }),
       series: [
         { name: "Ad spend", type: "bar", barGap: "12%", barWidth: 34, data: rows.map(function (r) { return { value: r.spend, itemStyle: { opacity: r.on ? 1 : 0.35 } }; }),
           itemStyle: { color: css("--s2"), borderRadius: [4, 4, 0, 0] }, label: { show: true, position: "top", color: css("--muted"), fontSize: 11, formatter: function (p) { return money(p.value); } } },
@@ -632,7 +640,7 @@
       legend: { top: 0, right: 0, icon: "roundRect", itemWidth: 10, itemHeight: 10, textStyle: { color: css("--muted"), fontSize: 11 } },
       grid: Object.assign({}, b.grid, { top: 32 }),
       xAxis: axis({ type: "category", data: months.map(monthLabel), splitLine: { show: false } }),
-      yAxis: axis({ type: "value", axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: function (v) { return money(v); } }) }),
+      yAxis: axis({ type: "value", axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: axisMoney }) }),
       series: ser,
     }, true);
   }
@@ -649,7 +657,7 @@
       var c = cc[r.c], g = phone ? [1, 0, 0, 0] : [0, 0, 0, 1];
       return { value: r.v, itemStyle: { color: new echarts.graphic.LinearGradient(g[0], g[1], g[2], g[3], [{ offset: 0, color: c }, { offset: 1, color: glow(c, 0.35) }]), borderRadius: phone ? [0, 4, 4, 0] : [4, 4, 0, 0] } };
     });
-    var valAxis = axis({ type: "value", axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: function (v) { return money(v); } }) });
+    var valAxis = axis({ type: "value", axisLabel: Object.assign({}, b.axis.axisLabel, { formatter: axisMoney }) });
     // phones: one row per region, largest at the top, so names stay level and readable
     var catAxis = phone
       ? axis({ type: "category", inverse: true, data: names, axisTick: { show: false }, axisLabel: { color: css("--muted"), fontSize: 11, interval: 0, width: 92, overflow: "truncate" } })

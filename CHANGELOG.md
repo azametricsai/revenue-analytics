@@ -25,6 +25,7 @@
   (`python -m revenue_analytics.forecast`: band caught 71% of days, said plainly).
 - Download CSV of the chosen dates and channels, one row per day and channel.
 - On phones: regions as horizontal bars, tile notes wrap, funnel counts sit beside short bars.
+- Money axes use one style all the way up ($0, $4K, $14K, $1.5M) instead of "$8,000" under "$14.0K".
 
 ### Project
 - `docs/POWER_BI_EXCEL.md`: the same measures in DAX, the model, Excel pivot notes and check totals.
